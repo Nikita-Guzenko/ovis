@@ -11,18 +11,24 @@ A customized open-source edition of **[Ovis](https://github.com/devswha/ovis)** 
 
 ### Quick Start on macOS / Linux (1 Minute)
 
-```bash
-# 1. Install Bun and herdr (if not installed yet)
-curl -fsSL https://bun.sh/install | bash
-# Install herdr from https://herdr.dev
+**Option A — Recommended (`herdr` plugin, auto-builds & starts with `herdr`):**
 
-# 2. Clone and build this custom Ovis
+```bash
+# 1. Install herdr (https://herdr.dev) and Bun (https://bun.sh) if not installed yet
+curl -fsSL https://bun.sh/install | bash
+
+# 2. Install this custom Ovis edition directly as a herdr plugin
+herdr plugin install Nikita-Guzenko/ovis
+```
+
+**Option B — Clone & run directly:**
+
+```bash
 git clone https://github.com/Nikita-Guzenko/ovis.git
 cd ovis
 bun install
 bun run build
 
-# 3. Start herdr (in one terminal) and Ovis on localhost:7317
 herdr server &
 HOST=127.0.0.1 PORT=7317 bun run server/managed.ts
 ```
@@ -30,7 +36,7 @@ HOST=127.0.0.1 PORT=7317 bun run server/managed.ts
 Open **`http://127.0.0.1:7317`** in Google Chrome (for Antigravity `agy`, Claude Code, and Codex sessions in a clean chat + live terminal UI).
 
 > **Для быстрого запуска через `agy` на macOS:** достаточно открыть `agy` и сказать:
-> *«Склонируй https://github.com/Nikita-Guzenko/ovis, проверь наличие `bun` и `herdr`, собери проект (`bun install && bun run build`) и подними его локально на `http://127.0.0.1:7317`».*
+> *«Установи `herdr` и `bun` (если ещё не стоят), поставь кастомный Ovis из https://github.com/Nikita-Guzenko/ovis (через `herdr plugin install Nikita-Guzenko/ovis` или из клона) и подними его локально на `http://127.0.0.1:7317`».*
 
 ---
 
