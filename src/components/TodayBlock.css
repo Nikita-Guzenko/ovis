@@ -1,0 +1,652 @@
+/* The "Сегодня" block v2 (NIK-853 + NIK-1021): 4-band executive control plane on Ovis tokens. */
+.today-card {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-2) 0 var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  overflow: hidden;
+}
+
+.today-head,
+.today-line,
+.today-band,
+.today-action {
+  padding: 6px var(--space-3);
+}
+
+.today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.today-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--text-strong);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  min-width: 0;
+}
+
+.today-time {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-head-agents {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-top: var(--hairline) solid var(--border);
+}
+
+/* the label and its text wrap inside the card on a 390px phone; the pill keeps its width */
+.today-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.today-text b {
+  margin-right: var(--space-2);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.today-pill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  max-width: 22ch;
+  padding: 1px var(--space-2);
+  overflow: hidden;
+  border: var(--hairline) solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.today-pill.is-ok { color: var(--status-done); }
+.today-pill.is-waiting { color: var(--notice); }
+.today-pill.is-down { color: var(--status-blocked); }
+.today-pill.is-unknown { color: var(--text-dim); }
+
+.today-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
+/* unknown is an empty ring: it never looks like a lit status */
+.today-pill.is-unknown .today-dot {
+  border: var(--hairline) solid currentColor;
+  background: none;
+}
+
+/* Executive Control Plane bands (NIK-1021) */
+.today-band {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: var(--hairline) solid var(--border);
+}
+
+.today-exc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-exc-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--fs-2xs);
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.today-exc-tag {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: var(--hairline) solid currentColor;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.today-exc-item.is-down .today-exc-tag {
+  color: var(--status-blocked);
+  background: color-mix(in srgb, var(--status-blocked) 10%, transparent);
+}
+
+.today-exc-item.is-unknown .today-exc-tag {
+  color: var(--text-dim);
+  border-style: dashed;
+}
+
+.today-exc-item.is-waiting .today-exc-tag {
+  color: var(--notice);
+  background: color-mix(in srgb, var(--notice) 8%, transparent);
+}
+
+.today-exc-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.today-band-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.today-band-label {
+  color: var(--text-strong);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.today-band-meta {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.today-band-empty {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.today-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.today-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Monochrome when nominal; color ONLY on breach/warning/unknown */
+.today-chip.is-ok {
+  color: var(--text-dim);
+  border-color: var(--border);
+}
+
+.today-chip.is-waiting {
+  color: var(--notice);
+  border-color: color-mix(in srgb, var(--notice) 38%, transparent);
+  background: color-mix(in srgb, var(--notice) 8%, transparent);
+}
+
+.today-chip.is-down {
+  color: var(--status-blocked);
+  border-color: color-mix(in srgb, var(--status-blocked) 40%, transparent);
+  background: color-mix(in srgb, var(--status-blocked) 10%, transparent);
+}
+
+.today-chip.is-unknown {
+  color: var(--text-dim);
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+
+/* Band 2: Portfolio Earned-Value rows */
+.exec-proj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exec-proj-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 0;
+  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 60%, transparent);
+  min-width: 0;
+}
+
+.exec-proj-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.exec-proj-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px 5.5ch auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.exec-proj-name {
+  color: var(--text-strong);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exec-bar {
+  position: relative;
+  display: block;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  overflow: hidden;
+}
+
+.exec-bar.is-unknown {
+  border: var(--hairline) dashed var(--border-strong);
+  background: none;
+}
+
+.exec-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--text-strong);
+}
+
+.exec-proj-row.is-down .exec-bar-fill { background: var(--status-blocked); }
+.exec-proj-row.is-waiting .exec-bar-fill { background: var(--notice); }
+.exec-proj-row.is-ok .exec-bar-fill { background: var(--status-done); }
+
+.exec-proj-pct {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.exec-proj-pct em {
+  margin-left: 2px;
+  color: var(--text-dim);
+  font-style: normal;
+}
+
+.exec-proj-agents {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.exec-working { color: var(--status-working); }
+.exec-waiting { color: var(--notice); }
+
+.exec-proj-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  min-width: 0;
+}
+
+.exec-outcome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exec-outcome.is-unknown {
+  font-style: italic;
+}
+
+.exec-blocker {
+  color: var(--notice);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.today-action {
+  border-top: var(--hairline) solid var(--border);
+  background: var(--accent-tint);
+}
+
+.today-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.today-action-text {
+  min-width: 0;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.today-copy {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.today-copy:hover { background: var(--bg-hover); }
+
+.today-copy code { font-family: var(--font-mono); }
+
+.today-draft {
+  margin-top: var(--space-1);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.today-draft summary { cursor: pointer; }
+
+.today-draft p {
+  display: -webkit-box;
+  margin: var(--space-1) 0 0;
+  overflow: hidden;
+  font-style: italic;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.today-more {
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-top: var(--hairline) solid var(--border);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.today-more:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.today-copy:focus-visible,
+.today-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 768px) {
+  .today-more { min-height: 44px; }
+  .today-copy { min-height: 36px; }
+  .exec-proj-main { grid-template-columns: minmax(0, 1fr) 44px 5ch auto; gap: 5px; }
+  .today-band-meta { display: none; }
+}
+
+/* DeepSeek Harness ("dsh") calm monochrome-first tokens for TodayBlock executive control plane */
+:root[data-ui-mode="dsh"] .today-card {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family);
+}
+
+:root[data-ui-mode="dsh"] .today-line,
+:root[data-ui-mode="dsh"] .today-band,
+:root[data-ui-mode="dsh"] .today-action,
+:root[data-ui-mode="dsh"] .today-more,
+:root[data-ui-mode="dsh"] .exec-proj-row {
+  border-top-color: var(--dsw-alias-border-l1);
+}
+
+:root[data-ui-mode="dsh"] .today-title,
+:root[data-ui-mode="dsh"] .today-band-label,
+:root[data-ui-mode="dsh"] .today-text b,
+:root[data-ui-mode="dsh"] .today-action-text,
+:root[data-ui-mode="dsh"] .exec-proj-name {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+:root[data-ui-mode="dsh"] .today-text,
+:root[data-ui-mode="dsh"] .today-exc-text,
+:root[data-ui-mode="dsh"] .exec-proj-pct {
+  color: var(--dsw-alias-label-secondary);
+}
+
+:root[data-ui-mode="dsh"] .today-time,
+:root[data-ui-mode="dsh"] .today-head-agents,
+:root[data-ui-mode="dsh"] .today-band-meta,
+:root[data-ui-mode="dsh"] .today-band-empty,
+:root[data-ui-mode="dsh"] .exec-proj-sub,
+:root[data-ui-mode="dsh"] .exec-proj-pct em,
+:root[data-ui-mode="dsh"] .exec-working,
+:root[data-ui-mode="dsh"] .exec-waiting,
+:root[data-ui-mode="dsh"] .exec-blocker,
+:root[data-ui-mode="dsh"] .today-draft,
+:root[data-ui-mode="dsh"] .today-more {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* Monochrome pills: strip rainbow fills/borders; color ONLY on the tiny 6px dot (red=down, amber=warn) */
+:root[data-ui-mode="dsh"] .today-pill {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 400;
+}
+
+:root[data-ui-mode="dsh"] .today-pill.is-ok,
+:root[data-ui-mode="dsh"] .today-pill.is-waiting,
+:root[data-ui-mode="dsh"] .today-pill.is-down {
+  color: var(--dsw-alias-label-secondary);
+}
+
+:root[data-ui-mode="dsh"] .today-pill.is-unknown {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+:root[data-ui-mode="dsh"] .today-pill.is-ok .today-dot {
+  background: var(--dsw-alias-label-tertiary);
+}
+
+:root[data-ui-mode="dsh"] .today-pill.is-waiting .today-dot {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+:root[data-ui-mode="dsh"] .today-pill.is-down .today-dot {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+:root[data-ui-mode="dsh"] .today-pill.is-unknown .today-dot {
+  border-color: var(--dsw-alias-label-caption);
+  background: transparent;
+}
+
+/* Monochrome exception tags: hairline border + neutral surface + tiny 5px restrained status dot */
+:root[data-ui-mode="dsh"] .today-exc-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 500;
+}
+
+:root[data-ui-mode="dsh"] .today-exc-item.is-down .today-exc-tag,
+:root[data-ui-mode="dsh"] .today-exc-item.is-waiting .today-exc-tag,
+:root[data-ui-mode="dsh"] .today-exc-item.is-unknown .today-exc-tag {
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  border-color: var(--dsw-alias-border-l1);
+}
+
+:root[data-ui-mode="dsh"] .today-exc-item.is-unknown .today-exc-tag {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+:root[data-ui-mode="dsh"] .today-exc-item.is-down .today-exc-tag::before,
+:root[data-ui-mode="dsh"] .today-exc-item.is-waiting .today-exc-tag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: var(--radius-pill);
+}
+
+:root[data-ui-mode="dsh"] .today-exc-item.is-down .today-exc-tag::before {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+:root[data-ui-mode="dsh"] .today-exc-item.is-waiting .today-exc-tag::before {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+/* Monochrome telemetry chips: neutral hairline + tiny 5px dot ONLY for real down/warn */
+:root[data-ui-mode="dsh"] .today-chip,
+:root[data-ui-mode="dsh"] .today-chip.is-ok,
+:root[data-ui-mode="dsh"] .today-chip.is-waiting,
+:root[data-ui-mode="dsh"] .today-chip.is-down,
+:root[data-ui-mode="dsh"] .today-chip.is-unknown {
+  gap: 5px;
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+}
+
+:root[data-ui-mode="dsh"] .today-chip.is-ok,
+:root[data-ui-mode="dsh"] .today-chip.is-unknown {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+:root[data-ui-mode="dsh"] .today-chip.is-unknown {
+  border-style: dashed;
+}
+
+:root[data-ui-mode="dsh"] .today-chip.is-down::before,
+:root[data-ui-mode="dsh"] .today-chip.is-waiting::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: var(--radius-pill);
+}
+
+:root[data-ui-mode="dsh"] .today-chip.is-down::before {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+:root[data-ui-mode="dsh"] .today-chip.is-waiting::before {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+/* Monochrome progress bars: neutral hairline track + restrained neutral fill */
+:root[data-ui-mode="dsh"] .exec-bar {
+  background: var(--dsw-alias-border-l1);
+}
+
+:root[data-ui-mode="dsh"] .exec-bar.is-unknown {
+  border-color: var(--dsw-alias-border-l2);
+}
+
+:root[data-ui-mode="dsh"] .exec-bar-fill,
+:root[data-ui-mode="dsh"] .exec-proj-row.is-ok .exec-bar-fill,
+:root[data-ui-mode="dsh"] .exec-proj-row.is-waiting .exec-bar-fill,
+:root[data-ui-mode="dsh"] .exec-proj-row.is-down .exec-bar-fill {
+  background: var(--dsw-alias-label-secondary);
+}
+
+:root[data-ui-mode="dsh"] .today-action {
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+:root[data-ui-mode="dsh"] .today-copy {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-button-elevated-fill);
+  color: var(--dsw-alias-label-primary);
+}
+
+:root[data-ui-mode="dsh"] .today-copy:hover,
+:root[data-ui-mode="dsh"] .today-more:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}

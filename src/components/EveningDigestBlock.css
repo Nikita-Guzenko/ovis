@@ -1,0 +1,289 @@
+/* Sibling Evening Personal-Ops Digest card (NIK-1019 + NIK-1021) */
+.evening-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.evening-head,
+.evening-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.evening-toggle {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.evening-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.evening-toggle:focus-visible,
+.evening-copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.evening-title {
+  flex: 0 0 auto;
+  color: var(--text-strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.evening-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evening-badge-muted {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.evening-caret {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+}
+
+.evening-body {
+  border-top: var(--hairline) solid var(--border);
+  padding: var(--space-2) var(--space-3);
+}
+
+.evening-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evening-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: var(--space-2);
+  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+.evening-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.evening-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.evening-track {
+  padding: 1px 6px;
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+.evening-item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.evening-summary,
+.evening-next {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.evening-next b {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.evening-options {
+  margin-top: 2px;
+  color: var(--text-dim);
+}
+
+.evening-options summary {
+  cursor: pointer;
+}
+
+.evening-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evening-opt {
+  padding: 4px 6px;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.evening-opt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-strong);
+}
+
+.evening-opt-price {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.evening-opt-desc {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.evening-opt-risk {
+  color: var(--notice);
+  overflow-wrap: anywhere;
+}
+
+.evening-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+
+.evening-copy {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.evening-copy:hover {
+  background: var(--bg-hover);
+}
+
+.evening-recipient {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  overflow-wrap: anywhere;
+}
+
+.evening-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+@media (max-width: 768px) {
+  .evening-toggle { min-height: 44px; }
+  .evening-copy { min-height: 36px; }
+}
+
+/* DeepSeek Harness ("dsh") calm monochrome-first tokens for EveningDigestBlock */
+:root[data-ui-mode="dsh"] .evening-card {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family);
+}
+
+:root[data-ui-mode="dsh"] .evening-toggle:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+:root[data-ui-mode="dsh"] .evening-title,
+:root[data-ui-mode="dsh"] .evening-item-title,
+:root[data-ui-mode="dsh"] .evening-next b,
+:root[data-ui-mode="dsh"] .evening-opt-row {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+:root[data-ui-mode="dsh"] .evening-sub,
+:root[data-ui-mode="dsh"] .evening-caret,
+:root[data-ui-mode="dsh"] .evening-options,
+:root[data-ui-mode="dsh"] .evening-recipient,
+:root[data-ui-mode="dsh"] .evening-note {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+:root[data-ui-mode="dsh"] .evening-summary,
+:root[data-ui-mode="dsh"] .evening-next,
+:root[data-ui-mode="dsh"] .evening-opt-desc,
+:root[data-ui-mode="dsh"] .evening-opt-risk {
+  color: var(--dsw-alias-label-secondary);
+}
+
+:root[data-ui-mode="dsh"] .evening-badge-muted,
+:root[data-ui-mode="dsh"] .evening-track {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+:root[data-ui-mode="dsh"] .evening-body,
+:root[data-ui-mode="dsh"] .evening-item,
+:root[data-ui-mode="dsh"] .evening-opt {
+  border-color: var(--dsw-alias-border-l1);
+}
+
+:root[data-ui-mode="dsh"] .evening-opt {
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+:root[data-ui-mode="dsh"] .evening-copy {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-button-elevated-fill);
+  color: var(--dsw-alias-label-primary);
+}
+
+:root[data-ui-mode="dsh"] .evening-copy:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}

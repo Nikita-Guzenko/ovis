@@ -1,0 +1,42 @@
+/* Custom Message/Bubble pattern, translated from utility classes to Ovis tokens. */
+.chat-reply-pattern {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 85%;
+  min-width: 0;
+}
+@media (max-width: 768px) {
+  .chat-reply-pattern {
+    width: 100%;
+  }
+}
+.chat-reply-bubble { color: var(--text); background: transparent; }
+.chat-reply-bubble > [data-slot="bubble-content"] > .markdown + .markdown { margin-top: var(--space-2); }
+.chat-reply-footer {
+  opacity: 1;
+  pointer-events: auto;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.chat-reply-replay {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: inherit;
+  cursor: pointer;
+}
+.chat-reply-replay:hover { background: var(--bg-hover); color: var(--text-strong); }
+.chat-reply-replay:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-reply-replay:disabled { opacity: 0.5; cursor: default; }
+.chat-reply-marker { display: flex; align-items: center; gap: var(--space-2); color: var(--text-dim); font-size: var(--chat-fs-body); }
+.chat-reply-marker svg { width: 16px; height: 16px; flex-shrink: 0; animation: reply-pattern-spin var(--dur-spin) steps(8) infinite; }
+.chat-reply-marker span { animation: reply-pattern-pulse var(--dur-pulse) var(--ease-pulse) infinite; }
+.chat-reply-cursor { display: inline-block; width: 2px; height: 1em; margin-inline-start: 2px; background: currentColor; vertical-align: text-bottom; }
+@keyframes reply-pattern-spin { to { transform: rotate(360deg); } }
+@keyframes reply-pattern-pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) {
+  .chat-reply-marker svg, .chat-reply-marker span { animation: none; }
+}

@@ -1,0 +1,718 @@
+/* The card sits on the composer's column, directly above the input card and outside the
+   transcript (PaneTerminal places it; the column and the space under it are Composer.css's).
+   Its height is budgeted, and a phone's keyboard counts (--app-height): the larger of 60% of the
+   app and six touch rows, so a three-option approval is never cut. Only the reference text gives
+   way (.prompt-card-body); when that is not enough the card scrolls as a whole. The composer's
+   folder strip under the input card comes out of that 60% (--prompt-card-strip), so the transcript
+   keeps what it had without one. */
+.prompt-card {
+  --prompt-card-strip: 0px;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: max(calc(var(--app-height, 100dvh) * 0.6 - var(--prompt-card-strip)), calc(var(--touch-target) * 6));
+  padding: var(--space-3) var(--space-3) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  /* at its top, a drag down is still the card's: handed on to the page, Android Chrome takes it
+     for pull-to-refresh and reloads the app, with a typed answer or a checked box in the card */
+  overscroll-behavior: contain;
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-card);
+}
+
+/* what the user answers with never shrinks: header, steps, question, hint, options, the
+   custom row, the confirm row */
+.prompt-card > * {
+  flex: none;
+}
+
+/* the card's bottom padding, as a strip that stays on the fold: whatever is cut under it fades
+   out, and it lies on empty space once the card is scrolled to its end */
+.prompt-card::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  height: var(--space-3);
+  margin-top: calc(-1 * var(--space-2));
+  background: linear-gradient(transparent, var(--bg-panel));
+  pointer-events: none;
+}
+
+.prompt-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.prompt-card-dot {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  background: var(--status-blocked);
+}
+
+.prompt-card-header h2,
+.prompt-card-question,
+.prompt-card-hint,
+.prompt-card-error {
+  margin: 0;
+}
+
+/* Area 3D: calm neutral header title paired with a subtle status dot */
+.prompt-card-header h2 {
+  color: var(--text-strong);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* "Back" sits at the header's start, before the title */
+.prompt-card-back {
+  flex: none;
+  height: var(--space-6);
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+}
+
+/* "View plan" sits at the header's end, beside the title */
+.prompt-card-plan-file {
+  margin-inline-start: auto;
+  flex: none;
+}
+
+/* the fold toggle ends the header: after "View plan", or on its own at the end */
+.prompt-card-fold {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.prompt-card-plan-file + .prompt-card-fold {
+  margin-inline-start: 0;
+}
+
+.prompt-card-fold svg {
+  width: var(--fs-md);
+  height: var(--fs-md);
+}
+
+@media (hover: hover) {
+  .prompt-card-fold:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+
+.prompt-card-fold:focus-visible {
+  outline: var(--ring);
+  outline-offset: var(--ring-offset);
+}
+
+@media (pointer: coarse) {
+  .prompt-card-fold {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+/* folded: the header alone; a note that the answer is on its way, or failed, still shows */
+.prompt-card.is-folded > :not(.prompt-card-header, .prompt-card-status, .prompt-card-error, .visually-hidden) {
+  display: none;
+}
+
+/* Area 3D: compact dot pager bar (step label · dot strip · 1 / N counter) */
+.prompt-card-steps-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: var(--hairline) solid var(--border);
+}
+
+.prompt-card-steps-current {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+.prompt-card-steps {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prompt-card-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prompt-card-step-mark {
+  display: block;
+  width: 6px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  font-size: 0;
+  line-height: 0;
+  transition:
+    width var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.prompt-card-step-mark svg {
+  display: none;
+}
+
+.prompt-card-step-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.prompt-card-step.is-answered .prompt-card-step-mark {
+  background: var(--text-dim);
+}
+
+.prompt-card-step.is-current .prompt-card-step-mark {
+  width: 16px;
+  background: var(--accent);
+}
+
+.prompt-card-step-button {
+  all: unset;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 2px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.prompt-card-step-button:focus-visible {
+  outline: var(--ring);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .prompt-card-step.is-clickable:hover .prompt-card-step-mark {
+    background: var(--text-strong);
+  }
+}
+
+.prompt-card-steps-count {
+  flex: none;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* what the agent asks is the line to read first: full strength, not a caption under the title */
+.prompt-card-question {
+  color: var(--text-strong);
+  font-size: var(--fs-md);
+  line-height: var(--lh-base);
+  overflow-wrap: anywhere;
+}
+
+/* a question in Codex's queue: the agent is not waiting on it, so the card says who answers what */
+.prompt-card-hint {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-base);
+}
+
+/* The reference text (a command, a plan, a diff), in the card's one mono box. It is the part that
+   gives way: six lines at rest, down to two when the card is short, with its own scroll. */
+.prompt-card-body {
+  flex: 0 1 auto;
+  min-height: calc(2lh + 2 * var(--space-2));
+  max-height: calc(6lh + 2 * var(--space-2));
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  overflow-y: auto;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* a review's answers: plain text, not the mono box, each question with its answer under it. Like
+   the body, it gives way when the card is short, with its own scroll */
+.prompt-card-answers {
+  flex: 0 1 auto;
+  min-height: calc(2lh + 2 * var(--space-2));
+  max-height: calc(8lh + 2 * var(--space-2));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+  overflow-wrap: anywhere;
+}
+
+.prompt-card-answer dt {
+  color: var(--text-dim);
+}
+
+.prompt-card-answer dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+.prompt-card-answer dd.is-empty,
+.prompt-card-answer .prompt-card-answer-note {
+  color: var(--text-dim);
+  font-weight: var(--fw-regular);
+}
+
+/* a command of one line sits vertically balanced with symmetric padding (Area 3A/3D) */
+.prompt-card-body.is-line {
+  min-height: 0;
+  padding: var(--space-2) var(--space-3);
+  border-color: var(--border-strong);
+}
+
+.prompt-card-body.is-line::after {
+  display: none;
+}
+
+/* its bottom padding, as a strip that stays on its fold: a line that is cut fades out instead of
+   being sliced */
+.prompt-card-body::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: var(--space-2);
+  background: linear-gradient(transparent, var(--bg));
+  pointer-events: none;
+}
+
+/* one option per row, full width: menu rows, not boxes in a box. Labels and their descriptions
+   line up to scan down, the way the agent's own menu reads. All weigh the same: no row is
+   filled or outlined as if it were the default */
+.prompt-card-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prompt-card-option {
+  width: 100%;
+  min-height: var(--control-h);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-strong);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+  text-align: left;
+  /* an option can name a long path: it wraps inside the card instead of running past it */
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.prompt-card-option:hover,
+.prompt-card-option:focus-visible {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+.prompt-card-option:hover .prompt-card-number {
+  border-color: var(--text-dim);
+  color: var(--text-strong);
+}
+
+/* Tactile radio indicator for single-select rows (Area 3D) */
+.prompt-card-radio {
+  flex: none;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin-top: calc((var(--fs-sm) * var(--lh-base) - 16px) / 2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.prompt-card-option:hover .prompt-card-radio {
+  border-color: var(--text-dim);
+}
+
+.prompt-card-option.is-selected .prompt-card-radio,
+.prompt-card-option.is-typed .prompt-card-radio {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.prompt-card-option.is-selected .prompt-card-radio::after,
+.prompt-card-option.is-typed .prompt-card-radio::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+/* while an answer is on its way every option waits, the checkbox rows included (the busy state is
+   the options group's own, so the card's status line stays outside it) */
+.prompt-card-options[aria-busy="true"] .prompt-card-option {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.prompt-card-options[aria-busy="true"] .prompt-card-option:hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* a picked option: a checked box, or a typed pick of an approval's option that waits for Confirm */
+.prompt-card-option.is-checked,
+.prompt-card-option.is-selected,
+.prompt-card-option.is-typed {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+}
+
+/* the number the agent's menu shows, tucked right as a quiet mono shortcut hint */
+.prompt-card-number {
+  order: 9;
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-regular);
+  line-height: 1.3;
+  text-align: center;
+}
+
+.prompt-card-option.is-checked .prompt-card-number,
+.prompt-card-option.is-selected .prompt-card-number,
+.prompt-card-option.is-typed .prompt-card-number {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.prompt-card-option input {
+  flex: none;
+  align-self: flex-start;
+  width: 16px;
+  height: 16px;
+  /* centred on the label's first line */
+  margin: calc((var(--fs-sm) * var(--lh-base) - 16px) / 2) 0 0;
+  accent-color: var(--primary);
+  cursor: inherit;
+}
+
+.prompt-card-option-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prompt-card-option-label {
+  font-weight: var(--fw-medium);
+}
+
+.prompt-card-option-description {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+
+/* the menu's own recommendation, told by a tag instead of a "(Recommended)" suffix */
+.prompt-card-tag {
+  display: inline-block;
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  /* no taller than the label's line, so the number beside it stays level */
+  line-height: var(--lh-tight);
+}
+
+/* "Send 2? Confirm / Cancel" is the answer's last step: it stays in sight on the card's fold,
+   solid down to the card's edge with a short fade above it, so nothing shows through. It is
+   pinned over the options, so it is kept short: the question is two lines at most and scrolls
+   in itself (an option's label can run to pages), and the two buttons are one group that never
+   breaks, beside the question when there is room and under it when there is not */
+.prompt-card-confirm {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 1;
+  background: var(--bg-panel);
+  box-shadow:
+    0 var(--space-3) 0 var(--bg-panel),
+    0 calc(-1 * var(--space-2)) var(--space-2) var(--bg-panel);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--accent);
+  border-radius: var(--radius-md);
+  color: var(--text-strong);
+  font-size: var(--fs-sm);
+}
+
+.prompt-card-confirm-text {
+  flex: 1 1 12em;
+  min-width: 0;
+  max-height: 2lh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  line-height: var(--lh-base);
+  overflow-wrap: anywhere;
+}
+
+.prompt-card-confirm-actions {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.prompt-card-submit {
+  align-self: flex-start;
+}
+
+.prompt-card-custom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--hairline) solid var(--border);
+}
+
+.prompt-card-custom-label {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.prompt-card-custom-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* the field grows to the Send button's height, which is the touch target on a phone */
+.prompt-card-custom .input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
+}
+
+.prompt-card-custom .btn svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.prompt-card-error {
+  color: var(--status-blocked);
+  font-size: var(--fs-xs);
+}
+
+/* an answer on its way: said under the actions, so a slow PC never looks like a dead button */
+.prompt-card-status {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+/* the dots' and rows' colour changes snap instead of fading */
+@media (prefers-reduced-motion: reduce) {
+  .prompt-card-step-mark,
+  .prompt-card-radio,
+  .prompt-card-option {
+    transition: none;
+  }
+}
+
+/* a desktop always shows the tab strip (as herdr's TUI): the card's 60% is of what is under it,
+   so the transcript keeps two lines at 800x600. A phone hides a lone tab and keeps the rule above */
+@media (min-width: 769px) {
+  .prompt-card { max-height: max(calc((var(--app-height, 100dvh) - var(--control-h)) * 0.6 - var(--prompt-card-strip)), calc(var(--touch-target) * 6)); }
+}
+
+/* the status line's height under the input card (Composer.css .composer-statusline, NIK-757): its
+   chip row and the --space-1 gap above it */
+.prompt-dock:has(~ .composer > .composer-strip) > .prompt-card {
+  --prompt-card-strip: calc(var(--chip-h) + var(--space-1));
+}
+
+@media (pointer: coarse) {
+  .prompt-card-option {
+    min-height: var(--touch-target);
+    padding-block: var(--space-2);
+  }
+
+  /* a row with a description is already taller than a touch target */
+  .prompt-card-option.has-description {
+    padding-block: var(--space-1);
+  }
+}
+
+/* ==========================================================================
+   DeepSeek Harness ("dsh") QuestionComposer Parity
+   Mirrors MIT @deepseek-ai/dsh-client-ui-user-questions QuestionComposer.
+   ========================================================================== */
+
+:root[data-ui-mode="dsh"] .prompt-card {
+  border: 0;
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-specific-input-major);
+  box-shadow: var(--dsw-elevation-panel);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family);
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card::after {
+  background: linear-gradient(transparent, var(--dsw-specific-input-major));
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-header h2,
+:root[data-ui-mode="dsh"] .prompt-card-question {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-steps-bar {
+  border-bottom: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l3);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-steps-current,
+:root[data-ui-mode="dsh"] .prompt-card-steps-count,
+:root[data-ui-mode="dsh"] .prompt-card-hint {
+  color: var(--dsw-alias-label-secondary);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-body,
+:root[data-ui-mode="dsh"] .prompt-card-answers {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-body::after {
+  background: linear-gradient(transparent, var(--dsw-alias-bg-layer-1));
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-option {
+  border-radius: var(--dsw-radius-md);
+  border: var(--dsh-hairline-width, 0.5px) solid transparent;
+  color: var(--dsw-alias-label-primary);
+}
+
+@media (hover: hover) {
+  :root[data-ui-mode="dsh"] .prompt-card-option:hover,
+  :root[data-ui-mode="dsh"] .prompt-card-option:focus-visible {
+    background: var(--dsw-alias-interactive-bg-hover);
+    border-color: var(--dsw-alias-border-l3);
+  }
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-option.is-selected,
+:root[data-ui-mode="dsh"] .prompt-card-option.is-typed {
+  background: var(--dsw-alias-interactive-bg-hover-accent);
+  border-color: var(--dsw-alias-border-selected);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-option.is-selected .prompt-card-radio,
+:root[data-ui-mode="dsh"] .prompt-card-option.is-typed .prompt-card-radio {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-option.is-selected .prompt-card-radio::after,
+:root[data-ui-mode="dsh"] .prompt-card-option.is-typed .prompt-card-radio::after {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-step.is-current .prompt-card-step-mark {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-custom {
+  border-top: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l3);
+}
+
+:root[data-ui-mode="dsh"] .prompt-card-custom .btn-primary,
+:root[data-ui-mode="dsh"] .prompt-card-submit.btn-primary {
+  border-radius: var(--radius-pill);
+  border-color: transparent;
+  background: var(--dsw-alias-button-info-fill);
+  color: var(--dsw-alias-label-on-color);
+}
+
+@media (hover: hover) {
+  :root[data-ui-mode="dsh"] .prompt-card-custom .btn-primary:hover:not(:disabled),
+  :root[data-ui-mode="dsh"] .prompt-card-submit.btn-primary:hover:not(:disabled) {
+    background: var(--dsw-alias-button-info-hover);
+  }
+}

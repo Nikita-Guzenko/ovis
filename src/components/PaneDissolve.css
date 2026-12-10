@@ -1,0 +1,18 @@
+/* 2026-11-12: snapshot only the selected page. The sidebar stays still; native
+   old/new layers use plus-lighter blending for a real dissolve with no dark flash. */
+:root[data-pane-dissolve] { view-transition-name: none; }
+:root[data-pane-dissolve]::view-transition { pointer-events: none; }
+:root[data-pane-dissolve]::view-transition-group(ovis-chat-page) {
+  animation-duration: var(--dur-sheet);
+  animation-timing-function: ease-in-out;
+}
+:root[data-pane-dissolve]::view-transition-old(ovis-chat-page),
+:root[data-pane-dissolve]::view-transition-new(ovis-chat-page) {
+  animation-duration: var(--dur-sheet);
+  animation-timing-function: ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-pane-dissolve]::view-transition-group(ovis-chat-page),
+  :root[data-pane-dissolve]::view-transition-old(ovis-chat-page),
+  :root[data-pane-dissolve]::view-transition-new(ovis-chat-page) { animation-duration: 0s; }
+}

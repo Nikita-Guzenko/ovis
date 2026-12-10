@@ -1,0 +1,2937 @@
+/*
+ * The chat lens, in the Codex / gajae-code-app register: the transcript is a quiet
+ * document. The user's words are the only raised block, right-aligned; the agent
+ * answers as plain prose with no avatar or name (the composer's status line already
+ * names it), and everything it did in between folds under one "Worked for 7s · 1 edit"
+ * line whose rows stay one line each until opened. Meta (time, copy) is low-emphasis
+ * and fades in on hover.
+ */
+
+/* The chat's text has its own size (Settings → Chat font size): the view scales the type
+   tokens by --chat-scale (lib/settings.ts) and the transcript uses the scaled ones under
+   the same names, so every message and code block grows together. The prompt card is outside
+   this view, over the message box, and grows with them: its dock does the same (Composer.css).
+   A file viewer's Markdown preview is the same rendering, so it takes the chat's size and font too */
+.chat-view,
+.file-viewer-content {
+  --chat-fs-2xs: calc(var(--fs-2xs) * var(--chat-scale, 1));
+  --chat-fs-xs: calc(var(--fs-xs) * var(--chat-scale, 1));
+  --chat-fs-sm: calc(var(--fs-sm) * var(--chat-scale, 1));
+  --chat-fs-md: calc(var(--fs-md) * var(--chat-scale, 1));
+  /* what is read at length (answers, the user's words, live narration) is one step above the
+     body size; labels, rows and meta keep the sizes above */
+  --chat-fs-body: calc(var(--fs-chat) * var(--chat-scale, 1));
+  --chat-fs-lg: calc(var(--fs-lg) * var(--chat-scale, 1));
+  --chat-fs-xl: calc(var(--fs-xl) * var(--chat-scale, 1));
+}
+
+.chat-transcript,
+.file-viewer-markdown {
+  --fs-2xs: var(--chat-fs-2xs);
+  --fs-xs: var(--chat-fs-xs);
+  --fs-sm: var(--chat-fs-sm);
+  --fs-md: var(--chat-fs-md);
+  --fs-lg: var(--chat-fs-lg);
+  --fs-xl: var(--chat-fs-xl);
+  /* Settings -> Chat font (lib/settings.ts): the prose only; code, work rows and paths keep --font-mono */
+  font-family: var(--font-chat, var(--font-ui));
+  font-size: var(--fs-md);
+}
+
+.chat-view {
+  position: absolute;
+  inset: 0;
+  /* up under a phone's glass header (styles.css), into the room the stack keeps for it */
+  top: calc(-1 * var(--header-over, 0px));
+  z-index: 1;
+  overflow-y: auto;
+  /* at its top, a drag down for older messages is still the transcript's: handed on to the
+     page, Android Chrome takes it for pull-to-refresh and reloads the app */
+  overscroll-behavior: contain;
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  /* a phone's glass header lies over the transcript's top, and the input card over its end
+     (styles.css, Composer.css): the first and last lines start clear of both */
+  padding-top: calc(var(--space-4) + var(--header-over, 0px));
+  padding-bottom: calc(var(--space-5) + var(--composer-over, 0px));
+  scroll-padding-top: var(--header-over, 0px);
+  /* and a row brought into view (an opened screen preview) stops clear of the card, not under it */
+  scroll-padding-bottom: var(--composer-over, 0px);
+  background: var(--bg);
+}
+
+/* From 769px the header over the chat has no bar and no rule (styles.css): the transcript
+   scrolls under a short fade instead. Not under a tab strip or a notice, which draw their own rule. */
+@media (min-width: 769px) {
+  .terminal-host:first-child .chat-view::before {
+    content: "";
+    position: sticky;
+    top: calc(-1 * var(--space-4));
+    z-index: 1;
+    display: block;
+    height: var(--space-5);
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) calc(-1 * var(--space-1));
+    background: linear-gradient(var(--bg), transparent);
+    pointer-events: none;
+  }
+  .terminal-host:first-child .chat-view-virtual::before {
+    top: 0;
+    margin: 0 0 calc(-1 * var(--space-5));
+  }
+}
+
+.chat-transcript {
+  width: min(100%, var(--chat-w));
+  min-height: 100%;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  /* an answer sits close under its prompt; the larger space falls between exchanges */
+  gap: var(--space-3);
+}
+
+.chat-turn {
+  width: 100%;
+}
+
+.chat-terminal-fallback {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.chat-terminal-fallback summary { cursor: pointer; }
+.chat-terminal-fallback pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* a user turn opens a new exchange: space separates it from the answer above, not a rule
+   (the one rule of an exchange closes its folded work) */
+.chat-turn-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.chat-turn-agent + .chat-turn-user {
+  margin-top: var(--space-5);
+}
+
+/* the bubble and its time and copy: stacked here, side by side with a mouse (below) */
+.chat-user-row {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+/* the user's turn is a raised neutral card, not a colored one: amber stays reserved for
+   selection and the send action, so a long thread does not turn into a wall of color.
+   --bubble-border is the palette's call: no edge where the fill alone parts it from the page */
+.chat-bubble {
+  max-width: 85%;
+  padding: calc(var(--space-2) + 2px) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: var(--bg-elevated);
+  color: var(--text-strong);
+  font-size: var(--chat-fs-body);
+  line-height: var(--lh-prose);
+  overflow-wrap: anywhere;
+}
+
+/* a long message (lib/userMessageFold.ts) is capped at --chat-fold-lines lines of its prose... */
+.chat-bubble.is-capped .chat-bubble-body {
+  max-height: calc(var(--chat-fold-lines) * var(--chat-fs-body) * var(--lh-prose));
+  overflow: hidden;
+}
+
+/* ...and where the cap cuts it (ChatView.tsx measures that), its last line fades into the card
+   through an alpha mask (the gradient's colour is only its opaque end), so the cut reads as a
+   fold behind Show full message and not as the end of what was said */
+.chat-bubble.is-folded .chat-bubble-body {
+  mask-image: linear-gradient(currentColor calc(100% - var(--chat-fs-body) * var(--lh-prose)), transparent);
+}
+
+/* the fold's control on the card's right edge, a quiet text button in the meta register; its
+   padding overhangs the text edge as a work row's head does */
+.chat-bubble-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-1);
+}
+
+.chat-bubble-fold {
+  min-height: var(--chip-h);
+  margin-right: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.chat-bubble-fold:hover {
+  background: var(--bg-hover);
+  color: var(--text-strong);
+}
+
+/* meta rows fade in on hover / focus: the transcript reads as text, not as controls.
+   While unseen they take no click or tap; the keyboard still reaches them, which shows them */
+.chat-turn-meta {
+  min-height: var(--chip-h);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.chat-turn:hover .chat-turn-meta,
+.chat-turn:focus-within .chat-turn-meta {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chat-copy-error,
+.markdown-code-error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: var(--fs-xs);
+}
+
+.markdown-code-error {
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.chat-copy {
+  width: var(--chip-h);
+  height: var(--chip-h);
+  min-width: var(--chip-h);
+}
+
+.chat-copy svg,
+.chat-meta-btn svg,
+.markdown-code-copy svg {
+  width: var(--fs-sm);
+  height: var(--fs-sm);
+}
+
+.chat-turn-agent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--text);
+}
+
+.chat-agent-meta {
+  gap: var(--space-2);
+}
+
+.chat-agent-meta time {
+  margin-left: var(--space-1);
+}
+
+/* a turn's time takes focus so a keyboard reaches its full-date tooltip */
+.chat-time:focus-visible {
+  outline: var(--ring);
+  outline-offset: var(--ring-offset);
+}
+
+/* "MD" / "TXT": a copy glyph and a two-letter format, like Codex's copy control */
+.chat-meta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--chip-h);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
+  cursor: pointer;
+}
+
+.chat-meta-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-strong);
+}
+
+/* a mouse's floor: the copy glyph and the format buttons keep their --chip-h look and take a
+   --pointer-target hit area through an invisible expander around the button (a finger's
+   --touch-target size is set below, where the buttons touch and an expander would overlap them) */
+@media (pointer: fine) {
+  .chat-copy,
+  .chat-meta-btn {
+    position: relative;
+  }
+
+  .chat-copy::before,
+  .chat-meta-btn::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--chip-h) - var(--pointer-target)) / 2);
+  }
+
+  /* the copy glyph's hairline edge lies inside its box: the expander starts past it */
+  .chat-copy::before {
+    inset: calc((var(--chip-h) - var(--pointer-target)) / 2 - var(--hairline));
+  }
+}
+
+/* "Plain text": the second copy as words, shown with a mouse only (below) */
+.chat-meta-word {
+  display: none;
+}
+
+/* With a mouse (and no touch screen beside it) the meta leaves the reading line: a user turn's
+   time and copy sit beside its bubble, and an answer has one copy glyph (it copies Markdown)
+   with the other format beside it as words. Touch keeps the two labelled buttons: it has no
+   tooltip to say what a bare glyph copies. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .chat-meta-btn .chat-meta-fmt,
+  .chat-meta-plain:not(.is-copied) svg {
+    display: none;
+  }
+
+  .chat-meta-plain {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-regular);
+    letter-spacing: normal;
+  }
+
+  .chat-meta-word {
+    display: inline;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) and (min-width: 481px) {
+  .chat-user-row {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+    gap: var(--space-2);
+  }
+
+  .chat-user-row > .chat-turn-meta {
+    flex: none;
+  }
+
+  .chat-user-row > .chat-turn-meta time {
+    white-space: nowrap;
+  }
+
+  .chat-user-row > .chat-bubble {
+    min-width: 0;
+  }
+}
+
+.markdown {
+  width: 100%;
+  font-size: var(--chat-fs-body);
+  line-height: var(--lh-prose);
+  overflow-wrap: anywhere;
+}
+
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+
+.markdown-math-display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: var(--space-3);
+}
+
+.markdown-image {
+  max-width: 100%;
+  height: auto;
+}
+
+/* an image holds its box until it decodes (Markdown.tsx ReservedImage, lib/imageBox.ts): the wrapper
+   is the box while the bytes arrive and after a failure, and gives it up once the picture is in, so
+   the image renders bare and nothing around it is laid out anew */
+.image-slot { display: contents; }
+
+.image-slot.is-loading,
+.image-slot.is-failed {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+
+/* the picture loads behind its slot and shows only once it is whole */
+.image-slot.is-loading > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+
+.image-slot-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.image-slot-note > svg { width: 1.25em; height: 1.25em; flex: none; }
+
+/* a standalone Markdown image (a screenshot, a logo on a line of its own) holds a 16:9 slot as wide
+   as the lane, up to the bound lib/imageBox.ts puts on it, framed as a code block is */
+.markdown .image-slot.is-loading,
+.markdown .image-slot.is-failed {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* a README's centered logo and badges (lib/markdownHtml.ts) */
+.markdown .markdown-center {
+  text-align: center;
+}
+
+.markdown-mermaid-frame {
+  position: relative;
+  margin-bottom: var(--space-3);
+}
+
+.markdown-mermaid {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.markdown-mermaid svg {
+  max-width: 100%;
+  max-height: 24rem;
+  height: auto;
+}
+
+.markdown-mermaid-zoom {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+.markdown p,
+.markdown-h1,
+.markdown-h2,
+.markdown-h3,
+.markdown-h4,
+.markdown-h5,
+.markdown-h6,
+.markdown blockquote,
+.markdown-list {
+  margin: 0 0 var(--space-3);
+}
+
+[data-conversation-source="hermes-transcript"] .markdown p {
+  white-space: pre-line;
+}
+
+/* Every agent heading is an h3 (Markdown.tsx: an agent's markdown must not shadow the app's own
+   h1/h2 outline), so the tag says nothing about the level and the level class is what these
+   rules key off — the same drawing as before the remap, level by level. */
+.markdown-h1 { font-size: var(--fs-xl); }
+.markdown-h2 { font-size: var(--fs-lg); }
+/* h3 is the prose size, and below it the size stops shrinking: the weight, then the dim colour,
+   tell the levels apart */
+.markdown-h3,
+.markdown-h4,
+.markdown-h5,
+.markdown-h6 { font-size: var(--chat-fs-body); }
+.markdown-h1,
+.markdown-h2,
+.markdown-h3,
+.markdown-h4,
+.markdown-h5 { color: inherit; font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+.markdown-h6 { color: var(--text-dim); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+
+.markdown-list {
+  padding-left: var(--space-5);
+}
+
+.markdown-list .markdown-list {
+  margin: var(--space-1) 0 0;
+}
+
+/* a task item: its box takes the bullet's place, on the text's first line */
+.markdown-task {
+  list-style: none;
+}
+
+.markdown-task-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin: 0 var(--space-2) 0 calc(-1em - var(--space-2));
+  vertical-align: -0.125em;
+  border: var(--hairline) solid var(--text-dim);
+  /* half the small radius: a 1em box with the full one reads as a round radio button */
+  border-radius: calc(var(--radius-sm) / 2);
+}
+
+.markdown-task-box[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.markdown-task-box svg {
+  width: 0.8em;
+  height: 0.8em;
+  stroke-width: 3.5;
+}
+
+.markdown-list li + li {
+  margin-top: var(--space-1);
+}
+
+/* emphasis is semibold: at the prose size the bold weight shouts */
+.markdown strong,
+.markdown b {
+  color: var(--text-strong);
+  font-weight: var(--fw-semibold);
+}
+
+/* a table or text below it in a list item: a little air above and below, as between two items */
+.markdown-list .markdown-table-wrap,
+.markdown-list p {
+  margin: var(--space-1) 0;
+}
+
+.markdown blockquote {
+  padding-left: var(--space-3);
+  border-left: var(--rail-w) solid var(--border-strong);
+  color: var(--text-dim);
+}
+
+/* code sits under the line it is in, at any size of that line: a chip in a heading, in settled
+   narration and in an answer are each a step below their own text */
+.markdown :not(pre) > code {
+  padding: var(--hairline) var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: 0.87em;
+}
+
+.chat-bubble .markdown :not(pre) > code {
+  background: var(--bg-hover);
+}
+
+/* a link keeps its color and its underline (never color alone); the underline is quiet at rest */
+.markdown a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--text-dim);
+  text-underline-offset: var(--space-1);
+}
+
+.markdown a:hover,
+.markdown a:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.chat-bubble .markdown pre,
+.chat-bubble .markdown-code {
+  background: var(--bg-panel);
+}
+
+.markdown hr {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: var(--hairline) solid var(--border);
+}
+
+.markdown-code {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  overflow: hidden;
+  border: var(--hairline) solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  color: var(--text);
+}
+
+.markdown-code.is-terminal {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.markdown-code-header {
+  min-height: 32px;
+  padding: 3px var(--space-2) 3px var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: var(--hairline) solid color-mix(in srgb, var(--border) 65%, transparent);
+  background: color-mix(in srgb, var(--bg-elevated) 55%, var(--bg-panel));
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.02em;
+}
+
+.markdown-code.is-terminal .markdown-code-header {
+  background: color-mix(in srgb, var(--bg-panel) 85%, var(--bg));
+}
+
+.markdown-code-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.markdown-code-terminal-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--text-dim);
+}
+
+.markdown-code-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.markdown-code-lang {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.markdown-code-lines {
+  flex: none;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.markdown-code-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.markdown-code-wrap,
+.markdown-code-copy {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+}
+
+.markdown-code-wrap:hover,
+.markdown-code-copy:hover {
+  background: var(--bg-hover);
+  color: var(--text-strong);
+}
+
+.markdown-code-wrap[aria-pressed="true"] {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.markdown-code-copy.is-copied {
+  color: var(--status-done);
+  background: var(--status-done-tint);
+}
+
+/* The block's chrome is not code: its language label, "Show all" toggle, copy error and "Too
+   long to highlight" note stay out of a selection dragged across the block, so a copy gives the
+   code alone, as the block's own Copy does. Selection.toString() skips unselectable text. */
+.markdown-code-header,
+.markdown-code-more,
+.markdown-code-error,
+.markdown-code .hl-note {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* no height cap: an inner scroll hid the rest of the block on phones */
+.markdown-code .hl-code {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-code);
+}
+
+.markdown-code .hl-code[data-line-numbers] {
+  padding-inline-start: var(--space-2);
+}
+
+.markdown-code.is-folded .hl-code {
+  mask-image: linear-gradient(to bottom, currentColor calc(100% - 2.5em), transparent);
+}
+
+.markdown-code-more {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-top: var(--hairline) solid var(--border);
+  background: color-mix(in srgb, var(--bg-elevated) 60%, transparent);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.markdown-code-more:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.markdown-table-wrap {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  overflow-x: auto;
+}
+
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+/* A cell, and a file path in it, breaks between words only, so a column is never narrower
+   than its longest word and a table without room scrolls in its wrap. The reply's
+   `overflow-wrap: anywhere` counts toward a cell's narrowest width: with it a table squeezed
+   every column down to a letter or two and never overflowed. */
+.markdown th,
+.markdown td {
+  padding: var(--space-2);
+  border: var(--hairline) solid var(--border);
+  overflow-wrap: normal;
+  text-align: left;
+}
+
+.markdown th {
+  background: var(--bg-elevated);
+  color: var(--text-strong);
+  font-weight: var(--fw-semibold);
+}
+
+/* ---------- work block: "Worked for 7s · 1 edit" over one-line rows ---------- */
+
+.work-block {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-1);
+}
+
+.work-block.is-folded {
+  margin-bottom: var(--space-2);
+}
+
+.work-block-head,
+.work-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Area 2A/2D: restrained tonal capsule header with stacked semantic tool icons */
+.work-block-head {
+  min-height: 36px;
+  padding: 5px var(--space-3);
+  border: var(--hairline) solid color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.work-block.is-live > .work-block-head {
+  border-color: color-mix(in srgb, var(--status-working) 38%, var(--border));
+  background: color-mix(in srgb, var(--status-working-tint) 40%, var(--bg-panel));
+}
+
+.work-block.is-live.is-waiting > .work-block-head {
+  border-color: color-mix(in srgb, var(--status-blocked) 42%, var(--border));
+  background: color-mix(in srgb, var(--status-blocked-tint) 35%, var(--bg-panel));
+}
+
+.work-block-head:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.work-row-head:hover {
+  background: var(--bg-hover);
+}
+
+.work-block-icons {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.work-block-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--bg-panel);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+}
+
+.work-block-icon + .work-block-icon {
+  margin-left: -5px;
+}
+
+.work-block-icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+.work-block-icon[data-kind="edit"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent-tint) 75%, var(--bg-elevated));
+}
+
+.work-block-icon[data-kind="command"] {
+  color: var(--status-working);
+  background: color-mix(in srgb, var(--status-working-tint) 75%, var(--bg-elevated));
+}
+
+.work-block-icon[data-kind="read"] {
+  color: var(--text);
+}
+
+.work-block-icon[data-kind="thinking"] {
+  color: var(--status-working);
+  background: color-mix(in srgb, var(--status-working-tint) 65%, var(--bg-elevated));
+}
+
+.work-row-caret {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fs-md);
+  height: var(--fs-md);
+  color: var(--text-dim);
+}
+
+.work-row-caret svg {
+  width: 100%;
+  height: 100%;
+}
+
+.work-row-expand {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--text-dim);
+  opacity: 0.45;
+  transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.work-row-expand svg {
+  width: 100%;
+  height: 100%;
+}
+
+.work-row-head:hover > .work-row-expand,
+.work-row-head[aria-expanded="true"] > .work-row-expand {
+  opacity: 1;
+  color: var(--text);
+}
+
+.work-row-state + .work-row-expand,
+.work-row-failed + .work-row-expand {
+  margin-left: var(--space-1);
+}
+
+/* a settled title reads as a footnote; the live one keeps its weight and its state color.
+   It wraps only when the row cannot hold it beside a failure count (largest type, narrowest phone) */
+.work-block-title {
+  flex: 0 1 auto;
+  color: var(--text-dim);
+  font-weight: var(--fw-regular);
+}
+
+.work-block.is-live .work-block-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--status-working);
+  font-weight: var(--fw-medium);
+}
+
+/* the dot breathes, the words hold still (same rule as the RUN badge) */
+.work-block.is-live .work-block-title::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  animation: pulse var(--dur-pulse) var(--ease-pulse) infinite;
+}
+
+/* A blocked agent is not working: the open block keeps its live layout and reads "Needs you",
+   the sidebar's words, in the dim color. Only the dot is red, and it holds still. */
+.work-block.is-live.is-waiting .work-block-title {
+  color: var(--text-dim);
+}
+
+.work-block.is-live.is-waiting .work-block-title::before {
+  background: var(--status-blocked);
+  animation: none;
+}
+
+/* the counts take what the title and the failure count leave, and are the first to be cut */
+.work-block-summary {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* a failure is never the part a narrow header cuts */
+.work-block-failed {
+  flex: none;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--status-blocked-tint);
+  color: var(--status-blocked);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+/* rows hang under the header on its own left edge. The space under the header is the rows' own
+   (not the block's gap): it opens and folds with them, and a folded block holds none of it */
+.work-block-rows {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-1);
+}
+
+.work-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.work-row-head {
+  min-height: calc(var(--control-h) - var(--space-2));
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.work-row-name {
+  flex: none;
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+/* a tool the verb table knows: "Ran" in the interface face, its object after it in mono */
+.work-row-name.is-verb {
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+}
+
+.work-row-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-row-head[aria-expanded="true"] .work-row-summary {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Area 1A: Streaming reasoning header + Sparkles badge + stepped shimmer + tonal prose */
+.work-row-thinking {
+  margin-block: var(--space-1);
+}
+
+.work-row-thinking > .work-row-head {
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  min-height: calc(var(--control-h) - var(--space-1));
+  padding: 2px var(--space-2);
+  gap: var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+.work-thinking-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  color: var(--text-dim);
+}
+
+.work-thinking-badge svg {
+  width: 12px;
+  height: 12px;
+}
+
+.work-row-thinking.is-live .work-thinking-badge {
+  border-color: color-mix(in srgb, var(--status-working) 55%, var(--border-strong));
+  background: var(--status-working-tint);
+  color: var(--status-working);
+}
+
+.work-row-thinking .work-row-name,
+.work-thinking-label {
+  font-style: normal;
+  font-weight: var(--fw-medium);
+  color: var(--text-dim);
+  text-transform: capitalize;
+}
+
+.work-row-thinking.is-live .work-thinking-label,
+.chat-activity-line {
+  background: linear-gradient(
+    110deg,
+    var(--text-dim) 28%,
+    var(--text-strong) 50%,
+    var(--text-dim) 72%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thinking-shimmer 2.2s steps(8) infinite;
+}
+
+.work-thinking-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: color-mix(in srgb, var(--text-dim) 80%, transparent);
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+
+.work-row-thinking > .work-row-head:hover .work-thinking-label {
+  color: var(--text-strong);
+}
+
+.work-row-thinking.is-live > .work-row-head:hover .work-thinking-label {
+  color: transparent;
+}
+
+@keyframes thinking-shimmer {
+  from { background-position: 110% 0; }
+  to { background-position: -110% 0; }
+}
+
+/* Area 2D: Grouped Phase Spine (vertical status rail + semantic circular nodes, unboxed rows) */
+.work-block-rows > .work-row:not(.work-row-thinking) {
+  position: relative;
+  margin-left: 0;
+  padding-left: 30px;
+  border-left: 0;
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking)::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: calc((var(--control-h) + var(--space-1)) / 2);
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--border-strong) 72%, transparent);
+  pointer-events: none;
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) + .work-row:not(.work-row-thinking)::before {
+  top: 0;
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking):not(:has(+ .work-row:not(.work-row-thinking))):not(:has(> .work-row-detail))::before {
+  bottom: auto;
+  height: 0;
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) + .work-row:not(.work-row-thinking):not(:has(+ .work-row:not(.work-row-thinking))):not(:has(> .work-row-detail))::before {
+  bottom: auto;
+  height: calc((var(--control-h) + var(--space-1)) / 2);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking):has(> .work-row-head > .work-row-state.is-ok)::before {
+  background: color-mix(in srgb, var(--status-done) 35%, var(--border));
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking).is-error::before {
+  background: color-mix(in srgb, var(--status-blocked) 45%, var(--border));
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head {
+  position: relative;
+  min-height: calc(var(--control-h) + var(--space-1));
+  padding: 0 var(--space-2);
+  width: 100%;
+  margin-inline: 0;
+  border-radius: var(--radius-md);
+  font-family: var(--font-ui);
+  color: var(--text-dim);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head:hover {
+  background: color-mix(in srgb, var(--bg-hover) 72%, transparent);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head:hover .work-row-name {
+  color: var(--text-strong);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin-left: -38px;
+  margin-right: var(--space-1);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret svg {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret[data-kind="edit"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  background: color-mix(in srgb, var(--accent-tint) 65%, var(--bg-panel));
+  color: var(--accent);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret[data-kind="command"] {
+  border-color: color-mix(in srgb, var(--status-working) 45%, var(--border-strong));
+  background: color-mix(in srgb, var(--status-working-tint) 65%, var(--bg-panel));
+  color: var(--status-working);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret[data-kind="read"],
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret[data-kind="search"] {
+  color: var(--text);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head:hover > .work-row-caret {
+  border-color: var(--text-dim);
+  color: var(--text-strong);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-name.is-verb {
+  color: var(--text-strong);
+  font-weight: var(--fw-medium);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-summary {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: color-mix(in srgb, var(--text) 78%, var(--text-dim));
+}
+
+.work-block-rows > .work-row:has(> .work-row-head > .work-row-state.is-ok) > .work-row-head > .work-row-caret {
+  background: color-mix(in srgb, var(--status-done) 16%, var(--bg));
+  border-color: var(--status-done);
+  color: var(--status-done);
+}
+
+.work-block-rows > .work-row:has(> .work-row-head > .work-row-state.is-pending) > .work-row-head > .work-row-caret {
+  background: color-mix(in srgb, var(--status-working) 16%, var(--bg));
+  border-color: var(--status-working);
+  color: var(--status-working);
+}
+
+.work-block-rows > .work-row.is-error > .work-row-head > .work-row-caret {
+  background: color-mix(in srgb, var(--status-blocked) 16%, var(--bg));
+  border-color: var(--status-blocked);
+  color: var(--status-blocked);
+}
+
+.work-block-rows > .work-row:not(.work-row-thinking) > .work-row-detail {
+  margin: var(--space-1) 0 var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+
+/* what the agent said mid-work: once the turn settles, a quiet row again (dim, --fs-sm) */
+.work-narration {
+  padding: var(--space-1) 0 var(--space-2);
+  color: var(--text-dim);
+}
+
+.work-narration .markdown {
+  font-size: var(--fs-sm);
+}
+
+/* while the agent runs it is its voice: answer prose, on the prose edge */
+.work-block.is-live .work-narration {
+  color: var(--text);
+}
+
+.work-block.is-live .work-narration .markdown {
+  font-size: var(--chat-fs-body);
+}
+
+/* the tool's own id, first in the opened detail of a row that shows a verb in its place */
+.work-row-tool {
+  margin: 0;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.work-row-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2) calc(var(--fs-md) + var(--space-2));
+  padding-left: var(--space-3);
+  border-left: var(--hairline) solid var(--border);
+}
+
+.work-thinking-text {
+  margin: var(--space-1) 0 var(--space-2) 10px;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: color-mix(in srgb, var(--bg-panel) 72%, transparent);
+  color: var(--text-dim);
+  font-style: normal;
+  font-size: var(--chat-fs-xs);
+  line-height: var(--lh-prose);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.work-thinking-text.is-streaming {
+  max-height: 9.5em;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, currentColor 62%, transparent);
+}
+
+.chat-tool-io {
+  width: 100%;
+  max-height: calc(var(--row-h) * 5);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-tool-io pre,
+.chat-tool-io p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* blocks stacked in a call's detail; a file link inside an output's text is not one */
+.chat-tool-io > :not(:first-child):not(.markdown-file) { margin-top: var(--space-2); }
+
+/* a tool's own pictures (pi reads a file into the result): left-aligned, unlike a user's
+   attachments, and only fetched when the row is opened, so the bytes are not on the page */
+.chat-tool-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.chat-tool-file { color: var(--text-strong); }
+.chat-tool-io-meta { color: var(--text-dim); font-size: var(--fs-2xs); }
+.chat-diff { display: block; white-space: pre; overflow-x: auto; }
+.chat-diff-add { color: var(--status-done); }
+.chat-diff-del { color: var(--status-blocked); }
+.chat-diff-head { color: var(--text-dim); font-weight: var(--fw-semibold); }
+
+.chat-tool-output {
+  width: 100%;
+}
+
+.chat-tool-output h4 {
+  margin: 0 0 var(--space-1);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+}
+
+.chat-checklist {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  list-style: none;
+  font-size: var(--fs-xs);
+}
+
+.chat-checklist-box { display: inline-block; width: var(--space-4); color: var(--text-dim); }
+.chat-checklist li.is-done { color: var(--text-dim); text-decoration: line-through; }
+.chat-checklist li.is-active .chat-checklist-box { color: var(--status-working); }
+.chat-checklist-phase { margin-top: var(--space-2); color: var(--text-dim); font-weight: var(--fw-semibold); }
+
+/* the top of what is loaded: the way to the page before it */
+.chat-older {
+  align-self: center;
+  min-height: var(--control-h);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.chat-inline-state,
+.chat-endcap {
+  align-self: center;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.chat-inline-error { color: var(--status-blocked); }
+
+/* a read that failed (ChatView.tsx FailureLine): the one line, Try again beside it where it is the
+   way on, and a dim Details toggle under them for the advice and the PC's own words */
+.chat-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+
+.chat-failure-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-failure-details {
+  flex-basis: 100%;
+  color: var(--text-dim);
+}
+
+.chat-failure-details > summary {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+}
+
+.chat-failure-details > p {
+  margin: var(--space-1) 0 0;
+}
+
+.chat-failure-details > code {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+/* a finger's floor (the button is a .btn and grows to it in styles.css): the toggle keeps its line
+   and takes the hit area, both ways, through an invisible expander around it */
+@media (pointer: coarse) {
+  .chat-failure-details > summary::before {
+    content: "";
+    position: absolute;
+    inset: calc((1lh - var(--touch-target)) / 2) min(0px, calc((100% - var(--touch-target)) / 2));
+  }
+}
+
+/* a native turn thinking under its open work block: one quiet line, not a second head */
+.chat-activity-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--status-working);
+  font-size: var(--fs-sm);
+}
+
+.chat-activity-line svg { width: 1em; height: 1em; flex: none; color: var(--status-working); }
+
+/* a pending block's head opens nothing until its rows are drawn */
+.work-block.is-pending .work-block-head,
+.work-block.is-pending .work-block-head:hover {
+  background: transparent;
+  cursor: default;
+}
+
+.chat-endcap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chat-endcap::before,
+.chat-endcap::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: var(--hairline) solid var(--border);
+}
+
+.chat-empty {
+  flex: 1 1 auto;
+  min-height: calc(var(--row-h) * 4);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.chat-empty p { margin: 0; font-size: var(--fs-sm); }
+
+.chat-new-messages {
+  position: sticky;
+  z-index: var(--z-popover);
+  bottom: calc(var(--space-2) + var(--composer-over, 0px));
+  left: 50%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  gap: var(--space-2);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--card-glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: var(--text-strong);
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-pop);
+}
+
+.chat-new-messages-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--primary-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.chat-new-messages svg { width: var(--icon-size); height: var(--icon-size); }
+
+/* chat mode is ONE surface: the stack, the transcript and the composer region all sit on
+   --bg; the only card is the composer's input box, on the same column as the transcript */
+.terminal-stack.is-chat {
+  /* a phone's glass header lies over the stack's top: what the stack holds starts below it */
+  padding-top: var(--header-over, 0px);
+  background: var(--bg);
+}
+
+.terminal-stack.is-chat .composer {
+  background: transparent;
+}
+
+@media (pointer: coarse) {
+  .work-block-head,
+  .work-row-head,
+  .chat-copy,
+  .chat-bubble-fold,
+  .markdown-code-copy,
+  .markdown-code-more {
+    min-height: var(--touch-target);
+  }
+
+  .chat-copy,
+  .markdown-code-copy { width: var(--touch-target); }
+
+  /* no hover on touch: the meta rows are always there, quietly */
+  .chat-turn-meta { opacity: 1; pointer-events: auto; }
+
+  /* a user turn's row is one line, not a --touch-target row: the copy button keeps its
+     --touch-target size, which reaches above and below the line */
+  .chat-user-row > .chat-turn-meta { height: var(--chip-h); }
+
+  .chat-user-row .chat-copy,
+  .chat-agent-meta .chat-meta-btn {
+    margin-block: calc((var(--chip-h) - var(--touch-target)) / 2);
+  }
+
+  /* both answer copies are --touch-target targets; the first one drops its own left inset so its
+     glyph stays on the prose edge (an overhang past the transcript's edge could not be tapped) */
+  .chat-agent-meta { gap: 0; }
+
+  .chat-agent-meta .chat-meta-btn {
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    padding-inline: var(--space-2);
+  }
+
+  .chat-agent-meta .chat-meta-btn:first-child { padding-left: 0; }
+
+  /* the skill a message invoked sits clear of the copy target that reaches below the row */
+  .chat-turn-user .chat-user-row + .chat-skills { margin-top: calc((var(--touch-target) - var(--chip-h)) / 2); }
+}
+
+/* a mouse with a touch screen beside it: a finger has no hover, so the meta is never unseen */
+@media (pointer: fine) and (any-pointer: coarse) {
+  .chat-turn-meta { opacity: 1; pointer-events: auto; }
+}
+
+@media (max-width: 480px) {
+  .chat-view { padding-inline: var(--space-3); }
+  .chat-bubble { max-width: 92%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-turn-meta,
+  .markdown-code-header,
+  .markdown-code-more,
+  .markdown-inline-code,
+  .work-block,
+  .work-block-head,
+  .work-row-expand,
+  .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head,
+  .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret { transition: none; }
+  .work-block.is-live .work-block-title::before,
+  .work-row-thinking.is-live .work-thinking-label,
+  .chat-activity-line { animation: none; }
+  .work-row-thinking.is-live .work-thinking-label { background: none; color: var(--text-strong); }
+  .chat-activity-line { background: none; color: var(--status-working); }
+}
+
+.todo-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todo-phase {
+  margin: var(--space-2) 0 var(--space-1);
+  color: var(--text-dim);
+  font-size: var(--chat-fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.todo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  font-size: var(--chat-fs-sm);
+  line-height: var(--lh-base);
+}
+
+.todo-icon {
+  flex: none;
+  width: calc(var(--icon-size) * 0.9);
+  height: calc(var(--icon-size) * 0.9);
+  margin-top: 0.15em;
+  color: var(--text-dim);
+}
+
+.todo-label { min-width: 0; overflow-wrap: anywhere; }
+.todo-note { display: block; color: var(--text-dim); font-size: var(--chat-fs-xs); }
+.todo-item.is-completed { color: var(--text-dim); }
+.todo-item.is-completed .todo-icon { color: var(--status-done); }
+.todo-item.is-in_progress { color: var(--text-strong); font-weight: var(--fw-medium); }
+.todo-item.is-in_progress .todo-icon { color: var(--status-working); }
+.todo-item.is-blocked .todo-icon { color: var(--status-blocked); }
+.todo-item.is-dropped { color: var(--text-dim); text-decoration: line-through; }
+
+/* a todo call's detail in the work block shows the list after it */
+.work-row-detail .todo-list { padding: var(--space-1) var(--space-3); }
+
+.todo-list .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* a file path in an answer: opens the file viewer, reads as the text or code it is. Its
+   dotted underline is the affordance; the accent comes under the pointer or the focus. It
+   breaks as the text around it does: anywhere in a paragraph, between words in a table cell */
+/* a skill's name in an answer, in the form it is typed: the raw text stays in the node, so a copy yields it */
+.markdown-skill {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.markdown-skill svg {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.12em;
+  color: var(--accent);
+  user-select: none;
+}
+
+.markdown-file {
+  display: inline;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--text-dim);
+  text-underline-offset: var(--space-1);
+  overflow-wrap: inherit;
+  cursor: pointer;
+}
+
+.markdown-file.is-code {
+  text-decoration: none;
+}
+
+.markdown-code-link {
+  text-decoration: none;
+}
+
+.markdown-code-link code {
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-decoration-color: var(--text-dim);
+  text-underline-offset: 0.2em;
+}
+
+.markdown-code-link:hover code,
+.markdown-code-link:focus-visible code {
+  text-decoration-style: solid;
+  text-decoration-color: currentColor;
+}
+
+.markdown-file.is-code code {
+  color: var(--text-strong);
+  text-decoration: underline dotted;
+  text-decoration-color: var(--text-dim);
+  text-underline-offset: 0.2em;
+}
+
+.markdown-file:hover,
+.markdown-file:hover code,
+.markdown-file:focus-visible,
+.markdown-file:focus-visible code {
+  color: var(--accent);
+  text-decoration-style: solid;
+  text-decoration-color: currentColor;
+}
+
+/* a call that failed: its name in the alert colour and a word that says so, even folded */
+.work-row.is-error .work-row-name {
+  color: var(--status-blocked);
+}
+
+.work-row-failed {
+  flex: none;
+  margin-left: auto;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--status-blocked-tint);
+  color: var(--status-blocked);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+}
+
+/* how one todo update went, in words: outlined, so it never reads by colour alone */
+.work-row-state {
+  flex: none;
+  margin-left: auto;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--hairline) var(--border);
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.work-row-state.is-ok {
+  background: var(--status-done-tint);
+  box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--status-done) 40%, transparent);
+  color: var(--status-done);
+}
+
+.work-row-state.is-pending {
+  background: var(--status-working-tint);
+  box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--status-working) 40%, transparent);
+  color: var(--status-working);
+}
+
+.work-row-head .work-row-failed {
+  font-family: var(--font-ui);
+  white-space: nowrap;
+}
+
+/* a run of todo updates reads as words, in the interface face of the verb before it, not as a command */
+.work-todo-group > .work-row-head .work-row-summary {
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+}
+
+/* a run of todo updates, opened: the list it stands for, then every update in order */
+.work-todo-caption {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.work-todo-detail .todo-list {
+  padding: 0;
+}
+
+.work-todo-attempts {
+  display: flex;
+  flex-direction: column;
+}
+
+.work-todo-attempts h4 {
+  margin: 0 0 var(--space-1);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+}
+
+/* a file a tool call names opens in the viewer: a link in look, a button underneath */
+.chat-tool-file-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.chat-tool-file-link:hover {
+  color: var(--accent);
+  text-decoration-style: solid;
+}
+
+/* a finger's floor: the link itself grows to it, so the files of a patch, one per line, never share
+   a hit area */
+@media (pointer: coarse) {
+  .chat-tool-file-link {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+/* the way back to the end while reading up: the pill's round, wordless form */
+.chat-new-messages.is-icon {
+  width: var(--control-h);
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+}
+
+@media (pointer: coarse) {
+  .chat-new-messages.is-icon {
+    width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+/* images the user sent: thumbnails above their bubble, opened full size on a tap */
+.chat-user-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.chat-user-image {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  cursor: zoom-in;
+}
+
+/* a fixed box: a lazy thumbnail must not grow the bubble (and shift the scroll) when it loads, and
+   its slot is the same box while it loads or after it failed (Markdown.tsx ReservedImage) */
+.chat-user-image img,
+.chat-user-image .image-slot.is-loading,
+.chat-user-image .image-slot.is-failed {
+  display: block;
+  width: min(9rem, 38vw);
+  height: 7rem;
+}
+
+.chat-user-image img { object-fit: cover; }
+
+/* where a compaction folded the conversation: a quiet divider, its summary on request */
+.chat-compact {
+  margin: var(--space-4) 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.chat-compact > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.chat-compact > summary::before,
+.chat-compact > summary::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: var(--hairline) solid var(--border);
+}
+
+.chat-compact > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-compact-text {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* a summary opened on request, not the conversation: it keeps the body size */
+.chat-compact-text .markdown {
+  font-size: var(--fs-md);
+  line-height: var(--lh-base);
+}
+
+/* and so do the parts of it that name a size of their own: every heading is the size of the
+   summary's text, whichever level the agent wrote it as, and code is the step below it */
+.chat-compact-text .markdown-h1,
+.chat-compact-text .markdown-h2,
+.chat-compact-text .markdown-h3,
+.chat-compact-text .markdown-h4,
+.chat-compact-text .markdown-h5,
+.chat-compact-text .markdown-h6 {
+  font-size: inherit;
+}
+
+.chat-compact-text .markdown :not(pre) > code {
+  font-size: var(--fs-xs);
+}
+
+.chat-compact-text .markdown-code pre {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-base);
+}
+
+/* a notice named by its own first line: one line, cut short, between the divider rules */
+.chat-notice-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* a runtime notice is job output, not prose: verbatim, wrapped, and bounded like a whole tool output */
+.chat-notice-text {
+  margin-bottom: 0;
+  max-height: 60vh;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* a cut output's rest, on request; once whole, it scrolls in its own box instead of growing the page */
+.chat-tool-more {
+  margin-top: var(--space-1);
+  font-size: var(--fs-xs);
+}
+
+.chat-tool-io.is-whole {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+/* Skills remain discoverable when the work rows are folded. */
+.chat-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.chat-skill {
+  max-width: 100%;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  font-size: var(--fs-xs);
+}
+.chat-skill > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  cursor: pointer;
+}
+.chat-skill > summary > svg { width: 14px; height: 14px; flex-shrink: 0; }
+.chat-skill-name { overflow-wrap: anywhere; }
+.chat-skill-status { color: var(--text-dim); }
+.chat-skill.is-error { border-color: var(--status-blocked); }
+.chat-skill-detail { padding: 0 var(--space-2) var(--space-2); overflow-wrap: anywhere; }
+.chat-skill-detail p { margin: 0 0 var(--space-1); color: var(--text-dim); }
+
+.chat-skill[open] .chat-skill-caret { transform: rotate(180deg); }
+
+/* omo's goal as the turn left it: one line beside the skills, the whole objective on request */
+.chat-goal {
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: var(--space-2);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  font-size: var(--fs-xs);
+}
+.chat-goal > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+}
+.chat-goal > summary::-webkit-details-marker { display: none; }
+.chat-goal > summary > svg { width: 14px; height: 14px; flex-shrink: 0; }
+.chat-goal-label { font-weight: var(--fw-medium); }
+.chat-goal-objective { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
+.chat-goal-status { flex-shrink: 0; color: var(--text-dim); }
+.chat-goal.is-active .chat-goal-status, .chat-goal.is-active > summary > svg:first-child { color: var(--status-working); }
+.chat-goal.is-complete .chat-goal-status, .chat-goal.is-complete > summary > svg:first-child { color: var(--status-done); }
+.chat-goal.is-blocked, .chat-goal.is-budget_limited { border-color: var(--status-blocked); }
+.chat-goal.is-blocked .chat-goal-status, .chat-goal.is-budget_limited .chat-goal-status { color: var(--status-blocked); }
+.chat-goal[open] .chat-skill-caret { transform: rotate(180deg); }
+/* opened, the whole objective is right below: the cut copy would say it twice */
+.chat-goal[open] .chat-goal-objective { visibility: hidden; }
+.chat-goal-detail { padding: 0 var(--space-2) var(--space-2); overflow-wrap: anywhere; }
+.chat-goal-detail p { margin: 0 0 var(--space-1); }
+.chat-goal-text { white-space: pre-wrap; }
+.chat-goal-reason, .chat-goal-spent { color: var(--text-dim); }
+
+/* OmO's background tasks reporting back: one card in the transcript's column, a row per task
+   whose status is written and colored as in the background-task list, its result on request */
+.chat-task-results {
+  margin: var(--space-4) 0;
+  overflow: hidden;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+}
+.chat-task-results-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+.chat-task-results-head > svg { width: 12px; height: 12px; flex: none; }
+.chat-task-result { border-top: var(--hairline) solid var(--border); }
+.chat-task-result > summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  list-style: none;
+}
+.chat-task-result > summary::-webkit-details-marker { display: none; }
+.chat-task-result > summary:hover { background: var(--bg-hover); }
+.chat-task-result-icon { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--text-dim); }
+.chat-task-result.is-completed .chat-task-result-icon,
+.chat-task-result.is-completed .chat-task-result-status { color: var(--status-done); }
+.chat-task-result.is-failed .chat-task-result-icon,
+.chat-task-result.is-failed .chat-task-result-status { color: var(--status-blocked); }
+.chat-task-result-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.chat-task-result-title {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+.chat-task-result-meta { color: var(--text-dim); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.chat-task-result-status { flex: none; margin-top: 2px; color: var(--text-dim); font-size: var(--fs-xs); }
+.chat-task-result > summary > .chat-skill-caret { width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--text-dim); }
+.chat-task-result[open] .chat-skill-caret { transform: rotate(180deg); }
+/* the result reads as the agent's answer does, under the title and bounded like a whole tool output */
+.chat-task-result-body {
+  max-height: 60vh;
+  overflow: auto;
+  padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 16px + var(--space-2));
+  overflow-wrap: anywhere;
+}
+.chat-task-result-note { margin: var(--space-2) 0 0; color: var(--text-dim); font-size: var(--fs-xs); }
+
+/* a question the agent asked: its questions numbered, the options it offered under each */
+.chat-ask-questions {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.chat-ask-question + .chat-ask-question { margin-top: var(--space-4); }
+.chat-ask-question p { margin: 0; white-space: pre-wrap; }
+.chat-ask-header, .chat-ask-meta, .chat-ask-description { color: var(--text-dim); font-size: var(--fs-xs); }
+.chat-ask-text, .chat-ask-label { font-weight: var(--fw-semibold); }
+.chat-ask-options { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+.chat-ask-options > li + li { margin-top: var(--space-2); }
+.chat-ask-preview {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+}
+
+/* a Claude teammate's delivery: a task card of its own per message, its original text on request */
+.chat-teammate-messages { min-width: 0; }
+.chat-teammate-message { border-top: var(--hairline) solid var(--border); }
+.chat-teammate-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-teammate-raw { margin-top: var(--space-3); color: var(--text-dim); font-size: var(--fs-xs); }
+.chat-teammate-raw > summary { cursor: pointer; }
+.chat-teammate-raw > pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* a task call's tasks: what each is for and the agent it runs as, the prompt under it */
+.chat-task-calls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-task-call-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-sm);
+}
+.chat-task-call-title { color: var(--text); overflow-wrap: anywhere; }
+.chat-task-call-agent {
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+.chat-task-call-prompt { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* under the message that invoked it, on the message's side */
+.chat-turn-user .chat-skills { justify-content: flex-end; margin: 0; }
+
+/* what became of a command sent from here (lib/outcomeChip.ts): one quiet line under the bubble,
+   on the message's side, in the meta register, as a messaging app's delivery receipt sits under a
+   sent bubble. The word changes on evidence alone and never moves: no animation marks a state */
+.chat-outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  max-width: 80%;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.chat-outcome-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-height: var(--chip-h);
+}
+
+.chat-outcome-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chat-outcome-state > svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* the reason a skill went as plain text: the chip's second line, in its own quiet register */
+.chat-outcome-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+/* a result and a question waiting take their status colours; the rest stay dim: the word is the signal */
+.chat-outcome[data-outcome-state="result-observed"] .chat-outcome-state { color: var(--status-done); }
+.chat-outcome[data-outcome-state="interaction-required"] .chat-outcome-state { color: var(--status-blocked); }
+
+/* the chip's one action, a text button in the fold control's register */
+.chat-outcome-action {
+  min-height: var(--chip-h);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-strong);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.chat-outcome-action:hover { background: var(--bg-hover); }
+
+.chat-turn.chat-terminal-command {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.chat-terminal-command > svg {
+  width: var(--fs-md);
+  height: var(--fs-md);
+  flex: none;
+}
+
+.chat-terminal-command > code {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+  font-size: inherit;
+}
+
+/* a changed screen after the send: a passing view folded under the chip, never a result */
+.chat-outcome-preview {
+  max-width: 100%;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.chat-outcome-preview > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.chat-outcome-preview > summary::-webkit-details-marker { display: none; }
+
+.chat-outcome-caret { width: 14px; height: 14px; flex-shrink: 0; }
+
+.chat-outcome-preview[open] .chat-outcome-caret { transform: rotate(180deg); }
+
+/* screen text, as the terminal showed it: verbatim with its line breaks, bounded like a notice */
+.chat-outcome-preview-text {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  max-height: 60vh;
+  overflow: auto;
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* what a recognized command printed (Hermes /status), verbatim: the preview's card, open, with its Dismiss */
+.chat-outcome-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.chat-outcome-result-text {
+  align-self: stretch;
+  margin: 0;
+  max-height: 60vh;
+  overflow: auto;
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .chat-outcome-action,
+  .chat-outcome-preview > summary { min-height: var(--touch-target); }
+
+  /* the chip sits clear of the copy target that reaches below the bubble's row */
+  .chat-turn-user .chat-user-row + .chat-outcome { margin-top: calc((var(--touch-target) - var(--chip-h)) / 2); }
+}
+
+/* pi moved its leaf and wrote nothing: the turns above are not all the file holds, and this is
+   the only place that can say so. Read-only, so it is quieter than a compaction, which changed
+   what the agent answers from. */
+.chat-abandoned { margin: var(--space-2) 0; }
+.chat-abandoned > summary { font-style: italic; }
+.chat-abandoned-note { margin: var(--space-2) 0 0; color: var(--text-dim); }
+
+
+/* DeepSeek Harness visual parity turn styling. The work header reads
+   "Worked for 2m 1s ⌄": the caret after the words, the head ruled off from the rows by a hairline
+   in both states. The answer's footer is icons only (copy, copy plain, listen, replay), with the
+   words in their tooltips, then the dim time. */
+.work-block-head .work-row-caret {
+  order: 9;
+  margin-left: auto;
+  width: var(--fs-sm);
+  height: var(--fs-sm);
+}
+
+.work-block:not(.is-folded) > .work-block-head {
+  margin-bottom: var(--space-2);
+}
+
+.chat-reply-footer {
+  gap: var(--space-2);
+  color: var(--text-dim);
+}
+
+.chat-reply-footer .chat-meta-btn {
+  min-width: var(--chip-h);
+  justify-content: center;
+  border-radius: var(--radius-md);
+}
+
+.chat-reply-footer .chat-meta-btn svg {
+  width: var(--fs-md);
+  height: var(--fs-md);
+}
+
+.chat-reply-footer .chat-meta-plain .chat-meta-word,
+.chat-reply-footer .reply-audio-button > span {
+  display: none;
+}
+
+/* the plain copy says "TXT" beside the copy glyph, so the two copies never read as one */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .chat-reply-footer .chat-meta-plain .chat-meta-fmt {
+    display: inline;
+  }
+}
+
+/* NIK-757 (23 Nov 2026): DeepSeek Harness's type and placement, measured off its web UI at 1440px:
+   the system face (-apple-system first, then Segoe UI / PingFang SC / Helvetica Neue), prose 14px on
+   a 24px line, the user's bubble 14px on 22px with 10px x 16px padding and a 20px radius, inline code
+   0.875em with 5px sides and an 8px radius, work and tool rows 14px dim. On a wide pane the transcript
+   starts 16px in from the message card's edge, where the typed text starts. Settings -> Chat font still
+   wins over the face; Default takes this one. */
+.chat-transcript {
+  font-family: var(--font-chat, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif);
+}
+
+.chat-transcript .markdown {
+  line-height: calc(24 / 14);
+}
+
+.chat-transcript .markdown-list {
+  padding-inline-start: 18px;
+}
+
+.chat-transcript .chat-bubble {
+  padding: 10px var(--space-4);
+  border: var(--hairline) solid color-mix(in srgb, var(--border-strong) 58%, transparent);
+  border-radius: 20px;
+  box-shadow: inset 0 var(--hairline) 0 color-mix(in srgb, var(--text-strong) 7%, transparent);
+  line-height: calc(22 / 14);
+}
+
+.chat-transcript .markdown :not(pre) > code {
+  padding: 1px 6px;
+  border: var(--hairline) solid color-mix(in srgb, var(--border-strong) 55%, transparent);
+  border-radius: 6px;
+  font-size: 0.875em;
+}
+
+.markdown-inline-code {
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.markdown-inline-code:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.markdown-inline-code.is-copied {
+  border-color: var(--status-done);
+  background: var(--status-done-tint);
+  color: var(--status-done);
+}
+
+.markdown-inline-code.is-copied::after {
+  content: " ✓";
+  font-size: 0.85em;
+}
+
+.chat-transcript .work-block-head,
+.chat-transcript .work-row-head {
+  font-size: var(--chat-fs-md);
+}
+
+@media (min-width: 641px) {
+  .chat-transcript {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* Restore full touch targets after NIK-757's compact icon-footer override above. */
+@media (pointer: coarse) {
+  .chat-reply-footer {
+    gap: var(--space-1);
+  }
+
+  .chat-reply-footer .chat-meta-btn,
+  .chat-reply-footer .reply-audio-button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+/* Under a phone keyboard or short landscape phone, tuck the scroll-to-bottom button to the right corner. */
+[data-keyboard] .chat-new-messages {
+  left: auto;
+  right: var(--space-3);
+  transform: none;
+}
+
+@media (max-width: 768px) and (max-height: 520px) {
+  .chat-new-messages {
+    left: auto;
+    right: var(--space-3);
+    transform: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .app.is-focused .chat-view:not(.chat-view-virtual) {
+    padding-top: calc(var(--touch-target) + var(--space-3));
+  }
+}
+
+/* ==========================================================================
+ * DeepSeek Harness (dsh web) Chat Stream, User Bubble, Assistant Markdown,
+ * Code Blocks & 34px Floating Scroll-to-Bottom Pill ([data-ui-mode="dsh"])
+ * Preserves "classic" mode 100%; uses only semantic --dsw-* / --dsh-* / --ds-* tokens.
+ * ========================================================================== */
+
+[data-ui-mode="dsh"] .terminal-stack.is-chat {
+  container-type: inline-size;
+  --dsh-chat-content-width: clamp(680px, 64cqw, 920px);
+  background: var(--dsw-alias-bg-base, var(--bg));
+}
+
+[data-ui-mode="dsh"] .chat-view {
+  background: var(--dsw-alias-bg-base, var(--bg));
+  color: var(--dsw-alias-label-primary, var(--text));
+  overflow-x: clip;
+}
+
+@media (min-width: 769px) {
+  [data-ui-mode="dsh"] .terminal-host:first-child .chat-view::before {
+    background: linear-gradient(var(--dsw-alias-bg-base, var(--bg)), transparent);
+  }
+}
+
+[data-ui-mode="dsh"] .chat-transcript {
+  font-family: var(--font-chat, var(--dsw-font-family, var(--font-ui)));
+  color: var(--dsw-alias-label-primary, var(--text));
+  gap: 12px;
+}
+
+[data-ui-mode="dsh"]:not([data-chat-width="narrow"]):not([data-chat-width="wide"]):not([data-chat-width="full"]) .chat-transcript:not(.chat-transcript-virtual) {
+  width: min(100%, var(--dsh-chat-content-width, clamp(680px, 64cqw, 920px)));
+  padding-inline: 0;
+}
+
+[data-ui-mode="dsh"] .chat-turn-agent + .chat-turn-user {
+  margin-top: 16px;
+}
+
+/* ---------- Right-Aligned DSH User Bubble (MessageItem.module.css parity) ---------- */
+
+[data-ui-mode="dsh"] .chat-turn-user {
+  gap: 6px;
+}
+
+[data-ui-mode="dsh"] .chat-transcript .chat-bubble {
+  max-width: min(calc(var(--dsh-chat-content-width, 748px) * 0.702), 82%);
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--dsw-radius-lg, 16px);
+  background: var(--dsw-specific-bubble, var(--bg-elevated));
+  box-shadow: none;
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+  font-size: calc(14px * var(--chat-scale, 1));
+  line-height: calc(24 / 14);
+}
+
+@media (max-width: 480px) {
+  [data-ui-mode="dsh"] .chat-transcript .chat-bubble {
+    max-width: 88%;
+  }
+}
+
+[data-ui-mode="dsh"] .chat-bubble .markdown > :is(p, .markdown-list, blockquote):not(:last-child) {
+  margin-bottom: 8px;
+}
+
+[data-ui-mode="dsh"] .chat-bubble-fold {
+  border-radius: var(--dsw-radius-sm, 8px);
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .chat-bubble-fold:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    color: var(--dsw-alias-label-primary, var(--text-strong));
+  }
+}
+
+/* ---------- Open-Canvas Assistant Prose & Markdown (AssistantMarkdown.module.css parity) ---------- */
+
+[data-ui-mode="dsh"] .chat-turn-agent {
+  gap: 8px;
+  color: var(--dsw-alias-label-primary, var(--text));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown {
+  font-size: calc(14px * var(--chat-scale, 1));
+  line-height: calc(24 / 14);
+  color: var(--dsw-alias-label-primary, var(--text));
+}
+
+/* 16px block gap across assistant markdown prose blocks */
+[data-ui-mode="dsh"] .chat-turn-agent .markdown > :is(
+  p,
+  .markdown-h1,
+  .markdown-h2,
+  .markdown-h3,
+  .markdown-h4,
+  .markdown-h5,
+  .markdown-h6,
+  blockquote,
+  .markdown-list,
+  .markdown-code,
+  .markdown-table-wrap,
+  .markdown-mermaid-frame,
+  .markdown-math-display
+):not(:last-child) {
+  margin-bottom: 16px;
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown-h1 {
+  margin-top: 24px;
+  font-size: calc(20px * var(--chat-scale, 1));
+  line-height: 1.4;
+  font-weight: var(--fw-semibold);
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown-h2 {
+  margin-top: 20px;
+  font-size: calc(17px * var(--chat-scale, 1));
+  line-height: 1.45;
+  font-weight: var(--fw-semibold);
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown-h3 {
+  margin-top: 16px;
+  font-size: calc(15px * var(--chat-scale, 1));
+  line-height: 1.5;
+  font-weight: var(--fw-semibold);
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+}
+
+[data-ui-mode="dsh"] .chat-transcript :is(.markdown-h4, .markdown-h5) {
+  margin-top: 14px;
+  font-size: calc(14px * var(--chat-scale, 1));
+  line-height: calc(24 / 14);
+  font-weight: var(--fw-semibold);
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown-h6 {
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown > :first-child {
+  margin-top: 0;
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown strong,
+[data-ui-mode="dsh"] .chat-transcript .markdown b {
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+  font-weight: var(--fw-semibold);
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown a {
+  color: var(--dsw-alias-link, var(--accent));
+  text-decoration-color: color-mix(in srgb, var(--dsw-alias-link, var(--accent)) 42%, transparent);
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--dsw-alias-border-l3, var(--border-strong));
+  color: var(--dsw-alias-label-secondary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown hr {
+  margin: 20px 0;
+  border-top: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown-task-box {
+  border-color: var(--dsw-alias-border-l4, var(--text-dim));
+  border-radius: var(--dsw-radius-xs, 4px);
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown-task-box[aria-checked="true"] {
+  border-color: var(--dsw-alias-state-business-primary, var(--accent));
+  background: var(--dsw-alias-state-business-primary, var(--accent));
+  color: var(--dsw-alias-label-on-color, var(--bg));
+}
+
+/* ---------- Refined Markdown Tables ---------- */
+
+[data-ui-mode="dsh"] .chat-transcript .markdown-table-wrap {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-base, var(--bg));
+  overflow-x: auto;
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown table {
+  font-size: calc(13px * var(--chat-scale, 1));
+  line-height: 20px;
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown th,
+[data-ui-mode="dsh"] .chat-transcript .markdown td {
+  padding: 8px 12px;
+  border: 0;
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown th {
+  background: var(--dsw-alias-markdown-code-block-banner, var(--bg-elevated));
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+  font-weight: var(--fw-medium);
+  border-bottom: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown td {
+  color: var(--dsw-alias-label-primary, var(--text));
+  border-bottom: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1, var(--border));
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown th + th,
+[data-ui-mode="dsh"] .chat-transcript .markdown td + td {
+  border-left: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1, var(--border));
+}
+
+/* ---------- Inline Code & Fenced Code Blocks ---------- */
+
+[data-ui-mode="dsh"] .chat-transcript .markdown :not(pre) > code {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--dsw-alias-markdown-inline-code, var(--bg-elevated));
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+  font-family: var(--ds-font-family-code, var(--font-mono));
+  font-size: 0.875em;
+}
+
+[data-ui-mode="dsh"] .chat-transcript .chat-bubble .markdown :not(pre) > code {
+  background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .chat-transcript .markdown-inline-code:hover {
+    background: var(--dsw-alias-interactive-bg-active, var(--bg-hover));
+  }
+}
+
+[data-ui-mode="dsh"] .chat-transcript .markdown-inline-code.is-copied {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, var(--status-done)) 14%, transparent);
+  color: var(--dsw-alias-state-success-primary, var(--status-done));
+}
+
+[data-ui-mode="dsh"] .markdown-code,
+[data-ui-mode="dsh"] .markdown-code.is-terminal {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1, var(--border));
+  border-radius: var(--dsw-radius-lg, 16px);
+  background: var(--dsw-alias-markdown-code-block, var(--bg-panel));
+  color: var(--dsw-alias-label-primary, var(--text));
+}
+
+[data-ui-mode="dsh"] .markdown-code-header,
+[data-ui-mode="dsh"] .markdown-code.is-terminal .markdown-code-header {
+  min-height: 36px;
+  padding: 4px 10px 4px 16px;
+  border-bottom: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1, var(--border));
+  background: var(--dsw-alias-markdown-code-block-banner, var(--bg-elevated));
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+  font-family: var(--dsw-font-family, var(--font-ui));
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+[data-ui-mode="dsh"] .markdown-code-badge {
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+  color: var(--dsw-alias-label-secondary, var(--text));
+  font-family: var(--ds-font-family-code, var(--font-mono));
+  font-size: 10.5px;
+  font-weight: var(--fw-medium);
+}
+
+[data-ui-mode="dsh"] .markdown-code-lang {
+  color: var(--dsw-alias-label-secondary, var(--text));
+  font-weight: var(--fw-medium);
+}
+
+[data-ui-mode="dsh"] .markdown-code-lines {
+  color: var(--dsw-alias-label-caption, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .markdown-code-wrap,
+[data-ui-mode="dsh"] .markdown-code-copy {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .markdown-code-wrap:hover,
+  [data-ui-mode="dsh"] .markdown-code-copy:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    color: var(--dsw-alias-label-primary, var(--text-strong));
+  }
+}
+
+[data-ui-mode="dsh"] .markdown-code-wrap[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--accent)) 14%, transparent);
+  color: var(--dsw-alias-state-business-primary, var(--accent));
+}
+
+[data-ui-mode="dsh"] .markdown-code-copy.is-copied {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, var(--status-done)) 14%, transparent);
+  color: var(--dsw-alias-state-success-primary, var(--status-done));
+}
+
+[data-ui-mode="dsh"] .markdown-code .hl-code {
+  padding: 12px 16px;
+  font-family: var(--ds-font-family-code, var(--font-mono));
+  font-size: calc(13px * var(--chat-scale, 1));
+  line-height: 20px;
+}
+
+[data-ui-mode="dsh"] .markdown-code-more {
+  min-height: 32px;
+  padding: 0 16px;
+  border-top: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1, var(--border));
+  background: var(--dsw-alias-markdown-code-block-banner, var(--bg-elevated));
+  color: var(--dsw-alias-label-secondary, var(--text-dim));
+  font-family: var(--dsw-font-family, var(--font-ui));
+  font-size: 12px;
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .markdown-code-more:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    color: var(--dsw-alias-label-primary, var(--text-strong));
+  }
+}
+
+/* ---------- Message Action Footers & Secondary Cards ---------- */
+
+[data-ui-mode="dsh"] .chat-reply-footer {
+  margin-top: 8px;
+  margin-left: -6px;
+  gap: 4px;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .chat-reply-footer .chat-meta-btn,
+[data-ui-mode="dsh"] .chat-copy {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .chat-reply-footer .chat-meta-btn:hover,
+  [data-ui-mode="dsh"] .chat-copy:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    color: var(--dsw-alias-label-secondary, var(--text));
+  }
+}
+
+@media (pointer: coarse) {
+  [data-ui-mode="dsh"] .chat-reply-footer .chat-meta-btn,
+  [data-ui-mode="dsh"] .chat-copy,
+  [data-ui-mode="dsh"] .markdown-code-copy,
+  [data-ui-mode="dsh"] .markdown-code-wrap {
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+[data-ui-mode="dsh"] .chat-older {
+  min-height: 26px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--dsw-alias-interactive-bg-hover-solid, var(--bg-elevated));
+  color: var(--dsw-alias-label-secondary, var(--text-dim));
+  font-size: 12px;
+}
+
+[data-ui-mode="dsh"] .chat-compact > summary::before,
+[data-ui-mode="dsh"] .chat-compact > summary::after,
+[data-ui-mode="dsh"] .chat-endcap::before,
+[data-ui-mode="dsh"] .chat-endcap::after {
+  border-top: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+}
+
+[data-ui-mode="dsh"] .chat-compact-text,
+[data-ui-mode="dsh"] .chat-skill,
+[data-ui-mode="dsh"] .chat-goal,
+[data-ui-mode="dsh"] .chat-task-results,
+[data-ui-mode="dsh"] .chat-outcome-preview,
+[data-ui-mode="dsh"] .chat-outcome-result {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-1, var(--bg-elevated));
+}
+
+[data-ui-mode="dsh"] .chat-task-result,
+[data-ui-mode="dsh"] .chat-teammate-message {
+  border-top: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+}
+
+/* ---------- 34px Floating Scroll-to-Bottom Pill Button (ChatView.module.css .toBottom parity) ---------- */
+
+[data-ui-mode="dsh"] .chat-new-messages {
+  bottom: calc(16px + var(--composer-over, 0px));
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
+  gap: 6px;
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l3, var(--border-strong));
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l3, var(--border-strong));
+  border-radius: var(--radius-pill);
+  background: var(--dsw-alias-button-floating-fill, var(--bg-elevated));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+  box-shadow: var(--dsw-elevation-panel, var(--shadow-pop));
+  font-size: 12px;
+  font-weight: var(--fw-medium);
+}
+
+[data-ui-mode="dsh"] .chat-new-messages.is-icon {
+  left: auto;
+  right: max(var(--space-4), calc((100% - var(--dsh-chat-content-width, 748px)) / 2));
+  transform: none;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+[data-ui-mode="dsh"] .chat-new-messages svg {
+  width: 16px;
+  height: 16px;
+}
+
+[data-ui-mode="dsh"] .chat-new-messages-count {
+  background: var(--dsw-alias-button-info-fill, var(--primary));
+  color: var(--dsw-alias-label-on-color, var(--primary-text));
+  font-family: var(--ds-font-family-code, var(--font-mono));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .chat-new-messages:hover {
+    background: var(--dsw-alias-button-floating-hover, var(--bg-hover));
+  }
+}
+
+@media (pointer: coarse) {
+  [data-ui-mode="dsh"] .chat-new-messages {
+    min-height: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  [data-ui-mode="dsh"] .chat-new-messages.is-icon {
+    width: var(--touch-target);
+    height: var(--touch-target);
+    min-height: var(--touch-target);
+    right: var(--space-3);
+  }
+}

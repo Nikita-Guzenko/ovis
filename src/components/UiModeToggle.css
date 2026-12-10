@@ -1,0 +1,78 @@
+.ui-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 10px;
+  background: var(--dsw-alias-interactive-bg-hover, var(--bg-elevated));
+  border: var(--dsh-hairline-width, var(--hairline)) solid var(--dsw-alias-border-l2, var(--border));
+  border-radius: var(--dsw-radius-pill, var(--radius-pill));
+  color: var(--dsw-alias-label-secondary, var(--text));
+  font-family: var(--dsw-font-family, var(--font-ui));
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--ds-transition-duration-fast, var(--dur-fast)) var(--ds-ease-in-out, var(--ease-out)),
+    border-color var(--ds-transition-duration-fast, var(--dur-fast)) var(--ds-ease-in-out, var(--ease-out)),
+    color var(--ds-transition-duration-fast, var(--dur-fast)) var(--ds-ease-in-out, var(--ease-out));
+}
+
+.ui-mode-toggle-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-state-business-primary, var(--accent));
+}
+
+.ui-mode-toggle.is-classic .ui-mode-toggle-icon {
+  color: var(--text-dim);
+}
+
+.ui-mode-toggle.is-compact {
+  height: 28px;
+  padding: 0 9px;
+  gap: 5px;
+}
+
+@media (hover: hover) {
+  .ui-mode-toggle:hover {
+    background: var(--dsw-alias-interactive-bg-active, var(--bg-hover));
+    border-color: var(--dsw-alias-border-l3, var(--border-strong));
+    color: var(--dsw-alias-label-primary, var(--text-strong));
+  }
+}
+
+.ui-mode-toggle:active {
+  background: var(--dsw-alias-interactive-bg-active, var(--bg-hover));
+}
+
+@media (max-width: 560px) {
+  .ui-mode-toggle.is-compact {
+    width: var(--touch-target-header);
+    height: var(--touch-target-header);
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+    border-radius: var(--dsw-radius-sm, var(--radius-md));
+  }
+
+  .ui-mode-toggle.is-compact .ui-mode-toggle-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ui-mode-toggle.is-compact .ui-mode-toggle-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-mode-toggle {
+    transition: none;
+  }
+}

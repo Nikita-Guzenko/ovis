@@ -1,0 +1,198 @@
+.progress-strip {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-3);
+  background: var(--bg-panel);
+  border-bottom: var(--hairline) solid var(--border);
+}
+
+.progress-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.progress-meter-name,
+.progress-meter-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-track {
+  flex: 1 1 auto;
+  min-width: var(--space-3);
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--border-strong);
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.progress-meter-value { flex: 0 1 auto; }
+
+.app.is-focused .progress-strip {
+  padding-right: calc(2 * var(--touch-target) + var(--space-3) + env(safe-area-inset-right, 0px));
+}
+
+.progress-toggle {
+  position: fixed;
+  /* 2026-11-08: keep the focus-mode progress control halfway down the right edge. */
+  top: 50%;
+  right: calc(var(--space-2) + env(safe-area-inset-right, 0px));
+  transform: translateY(-50%);
+  z-index: calc(var(--z-banner) + 2);
+}
+
+.progress-toggle,
+.header-progress-toggle {
+  opacity: 0.3;
+}
+
+.progress-toggle:focus-visible,
+.header-progress-toggle:focus-visible { opacity: 1; }
+
+.app.is-focused:has(.progress-toggle) .pane-slot-bar {
+  padding-inline-end: calc(2 * var(--touch-target) + var(--space-3));
+}
+
+@media (hover: none), (pointer: coarse) {
+  .progress-toggle {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+@media (max-width: 360px) {
+  .app-header:has(.header-progress-toggle) {
+    gap: var(--space-1);
+    padding-inline-start: calc(var(--space-2) + env(safe-area-inset-left, 0px));
+    padding-inline-end: calc(var(--space-2) + env(safe-area-inset-right, 0px));
+  }
+}
+
+/* 2026-11-09: the selected shadcn Plan/Card layout uses this app's theme and a bounded task list. */
+.task-checklist {
+  padding: var(--space-3);
+  margin-block: var(--space-2);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  min-width: 0;
+}
+
+.task-checklist-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  font-size: var(--fs-sm);
+}
+
+.task-checklist-toggle > svg,
+.task-checklist-step > svg,
+.task-checklist-note > svg {
+  flex: 0 0 auto;
+  width: var(--fs-md);
+  height: var(--fs-md);
+}
+
+.task-checklist-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-checklist-count {
+  flex: 0 0 auto;
+  padding: var(--space-1) var(--space-2);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.task-checklist-toggle[aria-expanded="false"] .task-checklist-chevron { transform: rotate(-90deg); }
+.task-checklist-track { margin-top: var(--space-2); }
+.task-checklist-body { max-height: min(30vh, calc(var(--row-h) * 6)); overflow-y: auto; }
+.task-checklist-steps { list-style: none; padding: 0; margin: var(--space-2) 0 0; }
+.task-checklist-step { display: flex; align-items: flex-start; gap: var(--space-3); padding-block: var(--space-2); font-size: var(--fs-sm); color: var(--text); }
+.task-checklist-step > span { min-width: 0; overflow-wrap: anywhere; }
+.task-checklist-step.is-completed { color: var(--text-dim); }
+.task-checklist-step.is-completed > svg { color: var(--status-done); }
+.task-checklist-step.is-in_progress > svg { color: var(--status-working); }
+.task-checklist-step.is-pending > svg { color: var(--text-dim); }
+.task-checklist-note { display: flex; align-items: center; gap: var(--space-2); margin-block: var(--space-2); color: var(--text-dim); font-size: var(--fs-xs); }
+
+@media (hover: none), (pointer: coarse) {
+  .task-checklist-toggle { min-height: var(--touch-target); }
+}
+
+@media (max-width: 768px) {
+  .progress-strip {
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+  }
+
+  .task-checklist {
+    margin-block: 0;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .task-checklist-body {
+    max-height: min(22vh, calc(var(--row-h) * 4));
+  }
+
+  /* Keep the focus-mode progress toggle docked beside Exit Focus at top-right instead of floating over chat prose. */
+  .progress-toggle {
+    top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+    right: calc(var(--touch-target) + var(--space-3) + env(safe-area-inset-right, 0px));
+    transform: none;
+  }
+}
+
+/* While a phone's soft keyboard is open, reclaim vertical height for the chat transcript. */
+[data-keyboard] .progress-strip {
+  display: none;
+}
+
+:root[data-ui-mode="dsh"] .progress-strip {
+  background: var(--dsw-alias-bg-base);
+  border-bottom: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l3);
+}
+
+:root[data-ui-mode="dsh"] .task-checklist {
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-card-fill);
+  color: var(--dsw-alias-label-primary);
+}
+
+:root[data-ui-mode="dsh"] .progress-track {
+  background: var(--dsw-alias-border-l3);
+}
+
+:root[data-ui-mode="dsh"] .progress-fill {
+  background: var(--dsw-alias-state-business-primary);
+}

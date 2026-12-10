@@ -1,0 +1,710 @@
+/*
+ * DeepSeek Harness (dsh web) trajectory, thinking disclosure, and tool-call row styles.
+ * Scoped strictly under `[data-ui-mode="dsh"]` so classic mode remains 100% untouched.
+ * Uses only --dsw-* / --dsh-* / --ds-* tokens with semantic Ovis fallbacks (zero color literals, zero !important).
+ */
+
+.dsh-only {
+  display: none;
+}
+
+.dsh-classic-glyph {
+  display: inline-flex;
+}
+
+[data-ui-mode="dsh"] .dsh-only {
+  display: inline-flex;
+}
+
+[data-ui-mode="dsh"] .dsh-classic-glyph {
+  display: none;
+}
+
+/* Stepped arc spinner (obeys src/motion.test.ts: steps(12), never smooth infinite) */
+.dsh-traj-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+  animation: dsh-traj-spin 1.2s steps(12) infinite;
+}
+
+.dsh-traj-spinner-track,
+.dsh-traj-spinner-arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.dsh-traj-spinner-track {
+  opacity: 0.24;
+}
+
+.dsh-traj-spinner-arc {
+  stroke-dasharray: 14 40;
+}
+
+@keyframes dsh-traj-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Exact MIT dsh TextShimmer sweep (1.5s cycle, 0.3s delay, 0%->66.67% sweep + 0.5s rest, steps(48, end) for motion.test.ts) */
+@keyframes dsh-text-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  66.6667%,
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+/* ---------- Turn Process Header (TurnProcessNodeView.module.css parity) ---------- */
+
+[data-ui-mode="dsh"] .work-block {
+  margin-bottom: 4px;
+}
+
+[data-ui-mode="dsh"] .work-block.is-folded {
+  margin-bottom: 8px;
+}
+
+[data-ui-mode="dsh"] .work-block > .work-block-head {
+  min-height: 33px;
+  padding: 0 0 8px;
+  gap: 6px;
+  border: 0;
+  border-bottom: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+  border-radius: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+  font-family: var(--font-chat, var(--dsw-font-family, var(--font-ui)));
+  font-size: var(--chat-fs-md);
+  line-height: 24px;
+  transition: color 100ms ease, border-color 100ms ease;
+}
+
+[data-ui-mode="dsh"] .work-block:not(.is-folded) > .work-block-head {
+  margin-bottom: 4px;
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .work-block:not(.is-pending) > .work-block-head:hover {
+    background: transparent;
+    border-bottom-color: var(--dsw-alias-border-l3, var(--border-strong));
+    color: var(--dsw-alias-label-secondary, var(--text));
+  }
+}
+
+[data-ui-mode="dsh"] .work-block.is-live > .work-block-head {
+  border-color: var(--dsw-alias-border-l2, var(--border));
+  background: transparent;
+}
+
+[data-ui-mode="dsh"] .work-block.is-live.is-waiting > .work-block-head {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, var(--status-blocked)) 40%, var(--dsw-alias-border-l2, var(--border)));
+  background: transparent;
+}
+
+[data-ui-mode="dsh"] .work-block.is-pending > .work-block-head {
+  border-bottom-color: transparent;
+  padding-bottom: 2px;
+}
+
+/* Quiet inline glyph cluster on settled header */
+[data-ui-mode="dsh"] .work-block-icons {
+  gap: 2px;
+  margin-right: 2px;
+}
+
+[data-ui-mode="dsh"] .work-block-icon {
+  width: 18px;
+  height: 18px;
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+  background: var(--dsw-alias-bg-layer-1, var(--bg-panel));
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .work-block-icon + .work-block-icon {
+  margin-left: -6px;
+}
+
+[data-ui-mode="dsh"] .work-block-icon svg {
+  width: 10px;
+  height: 10px;
+}
+
+[data-ui-mode="dsh"] .work-block-icon[data-kind="edit"] {
+  color: var(--dsw-alias-state-business-primary, var(--accent));
+  background: var(--dsw-alias-bg-layer-1, var(--bg-panel));
+}
+
+[data-ui-mode="dsh"] .work-block-icon[data-kind="command"] {
+  color: var(--dsw-alias-label-secondary, var(--text));
+  background: var(--dsw-alias-bg-layer-1, var(--bg-panel));
+}
+
+[data-ui-mode="dsh"] .work-block-icon[data-kind="thinking"] {
+  color: var(--dsw-alias-trajectory-accent, var(--status-working));
+  background: var(--dsw-alias-bg-layer-1, var(--bg-panel));
+}
+
+[data-ui-mode="dsh"] .work-block-title {
+  color: inherit;
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui-mode="dsh"] .work-block.is-live:not(.is-waiting) .work-block-title {
+  color: transparent;
+  font-weight: var(--fw-medium);
+  gap: 6px;
+  background-image: linear-gradient(
+    105deg,
+    var(--dsw-alias-label-deep-diving, var(--dsw-alias-state-business-primary, var(--status-working))) 0%,
+    var(--dsw-alias-label-deep-diving, var(--dsw-alias-state-business-primary, var(--status-working))) 38%,
+    var(--dsw-alias-label-deep-diving-shimmer, var(--dsw-alias-label-shimmer, var(--text-strong))) 50%,
+    var(--dsw-alias-label-deep-diving, var(--dsw-alias-state-business-primary, var(--status-working))) 62%,
+    var(--dsw-alias-label-deep-diving, var(--dsw-alias-state-business-primary, var(--status-working))) 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: dsh-text-shimmer 1.5s steps(48, end) 0.3s infinite;
+}
+
+/* Hide classic pseudo-dot when DshRunningSpinner leads live work block */
+[data-ui-mode="dsh"] .work-block.is-live .work-block-title::before {
+  display: none;
+}
+
+[data-ui-mode="dsh"] .work-block.is-live.is-waiting .work-block-title {
+  color: var(--dsw-alias-state-warn-label, var(--status-blocked));
+}
+
+[data-ui-mode="dsh"] .work-block-summary {
+  flex: 0 1 auto;
+  color: inherit;
+  font-size: var(--chat-fs-sm);
+}
+
+/* In dsh TurnProcessNodeView, the 14px chevron sits right beside the label, not far right */
+[data-ui-mode="dsh"] .work-block-head .work-row-caret {
+  order: 8;
+  margin-left: 2px;
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}
+
+[data-ui-mode="dsh"] .work-block-failed {
+  order: 9;
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--status-blocked)) 12%, transparent);
+  color: var(--dsw-alias-state-error-primary, var(--status-blocked));
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* ---------- Trajectory Timeline Rows & Vertical Hairline Connector Rail ---------- */
+
+[data-ui-mode="dsh"] .work-block-rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+/* Continuous hairline connector rail down the 16px leading track */
+[data-ui-mode="dsh"] .work-block-rows::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 12px;
+  left: calc(12px - var(--dsh-hairline-width, 0.5px) / 2);
+  width: var(--dsh-hairline-width, 0.5px);
+  background: var(--dsw-alias-border-l2, var(--border));
+  pointer-events: none;
+}
+
+[data-ui-mode="dsh"] .work-block-rows:has(> :only-child)::before {
+  display: none;
+}
+
+/* Reset classic 30px left-gutter spine on tool rows inside dsh mode */
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking),
+[data-ui-mode="dsh"] .work-block-rows > .work-row.work-row-thinking {
+  position: relative;
+  margin: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking)::before {
+  display: none;
+}
+
+/* Shared 24px single-line DisclosureRow header for both ThinkingRow and WorkRow */
+[data-ui-mode="dsh"] .work-block-rows > .work-row > .work-row-head,
+[data-ui-mode="dsh"] .work-row-thinking > .work-row-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 4px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+  font-family: var(--font-chat, var(--dsw-font-family, var(--font-ui)));
+  font-size: var(--chat-fs-sm);
+  line-height: 24px;
+  transition: color 100ms ease, background-color 100ms ease;
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .work-block-rows > .work-row > .work-row-head:hover,
+  [data-ui-mode="dsh"] .work-row-thinking > .work-row-head:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    color: var(--dsw-alias-label-secondary, var(--text));
+  }
+}
+
+/* 16x16 leading glyph seat sitting cleanly over the hairline rail */
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret,
+[data-ui-mode="dsh"] .work-row-thinking .work-thinking-badge {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--dsw-alias-bg-base, var(--bg));
+  color: inherit;
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .work-block-rows > .work-row > .work-row-head:hover > .work-row-caret,
+  [data-ui-mode="dsh"] .work-row-thinking > .work-row-head:hover .work-thinking-badge {
+    background: transparent;
+    color: var(--dsw-alias-label-secondary, var(--text));
+  }
+}
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret svg,
+[data-ui-mode="dsh"] .work-row-thinking .work-thinking-badge svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Hide classic Sparkles icon inside thinking badge when dsh think glyph is shown */
+[data-ui-mode="dsh"] .work-thinking-badge > .lucide-sparkles {
+  display: none;
+}
+
+/* Status accents on leading glyphs */
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret[data-kind="edit"] {
+  border: 0;
+  background: var(--dsw-alias-bg-base, var(--bg));
+  color: var(--dsw-alias-state-business-primary, var(--accent));
+}
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-caret[data-kind="command"] {
+  border: 0;
+  background: var(--dsw-alias-bg-base, var(--bg));
+  color: inherit;
+}
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row:has(> .work-row-head > .work-row-state.is-ok) > .work-row-head > .work-row-caret {
+  border: 0;
+  background: var(--dsw-alias-bg-base, var(--bg));
+  color: var(--dsw-alias-state-success-primary, var(--status-done));
+}
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row:has(> .work-row-head > .work-row-state.is-pending) > .work-row-head > .work-row-caret,
+[data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-badge {
+  border: 0;
+  background: var(--dsw-alias-bg-base, var(--bg));
+  color: var(--dsw-alias-state-business-primary, var(--status-working));
+}
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row.is-error > .work-row-head > .work-row-caret {
+  border: 0;
+  background: var(--dsw-alias-bg-base, var(--bg));
+  color: var(--dsw-alias-state-error-primary, var(--status-blocked));
+}
+
+/* Row title (13px regular, matching ToolRow.module.css & ReasoningRow.module.css) */
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-name,
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-name.is-verb,
+[data-ui-mode="dsh"] .work-row-thinking .work-thinking-label {
+  color: inherit;
+  font-family: var(--font-chat, var(--dsw-font-family, var(--font-ui)));
+  font-size: var(--chat-fs-sm);
+  font-weight: var(--fw-regular);
+  text-transform: none;
+}
+
+[data-ui-mode="dsh"] .work-row-thinking:not(.is-live) .work-thinking-label {
+  text-transform: capitalize;
+}
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row.is-error > .work-row-head > .work-row-name {
+  color: var(--dsw-alias-state-error-primary, var(--status-blocked));
+}
+
+[data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-label {
+  background-image: linear-gradient(
+    105deg,
+    var(--dsw-alias-label-deep-diving, var(--text-dim)) 0%,
+    var(--dsw-alias-label-deep-diving, var(--text-dim)) 38%,
+    var(--dsw-alias-label-deep-diving-shimmer, var(--dsw-alias-label-shimmer, var(--text-strong))) 50%,
+    var(--dsw-alias-label-deep-diving, var(--text-dim)) 62%,
+    var(--dsw-alias-label-deep-diving, var(--text-dim)) 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: dsh-text-shimmer 1.5s steps(48, end) 0.3s infinite;
+}
+
+/* Live running tool verb & streaming summaries: MIT dsh neutral shimmer sweep */
+[data-ui-mode="dsh"] .work-row.is-running > .work-row-head > .work-row-name,
+[data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-preview-text,
+[data-ui-mode="dsh"] .work-row.is-running .work-row-summary-text,
+[data-ui-mode="dsh"] .work-block.is-live:not(.is-waiting) .work-block-summary-text {
+  background-image: linear-gradient(
+    105deg,
+    var(--dsw-alias-label-tertiary, var(--text-dim)) 0%,
+    var(--dsw-alias-label-tertiary, var(--text-dim)) 38%,
+    color-mix(in srgb, var(--dsw-alias-label-primary, var(--text-strong)) 82%, var(--dsw-alias-label-shimmer, var(--text-strong))) 50%,
+    var(--dsw-alias-label-tertiary, var(--text-dim)) 62%,
+    var(--dsw-alias-label-tertiary, var(--text-dim)) 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: dsh-text-shimmer 1.5s steps(48, end) 0.3s infinite;
+}
+
+/* 2x2px dot separator between title and summary (ToolRow.module.css .sep & ReasoningRow .separator) */
+[data-ui-mode="dsh"] .dsh-row-sep {
+  flex: none;
+  width: 2px;
+  height: 2px;
+  margin: 0 2px;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-caption, var(--text-dim));
+}
+
+/* Single-line summary */
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-head > .work-row-summary,
+[data-ui-mode="dsh"] .work-thinking-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: inherit;
+  font-family: var(--font-chat, var(--dsw-font-family, var(--font-ui)));
+  font-size: var(--chat-fs-sm);
+  line-height: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row.is-error > .work-row-head > .work-row-summary {
+  color: var(--dsw-alias-state-error-primary, var(--status-blocked));
+}
+
+/* Exact MIT dsh ReasoningRow.module.css 48px right-edge fade mask on streaming thinking & working rows */
+[data-ui-mode="dsh"] .work-thinking-preview[data-streaming="true"],
+[data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-preview,
+[data-ui-mode="dsh"] .work-row.is-running .work-row-summary[data-streaming="true"],
+[data-ui-mode="dsh"] .work-block.is-live:not(.is-waiting) .work-block-summary[data-streaming="true"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to right, var(--dsw-mask-opaque, var(--text)) calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, var(--dsw-mask-opaque, var(--text)) calc(100% - 48px), transparent);
+}
+
+[data-ui-mode="dsh"] .work-thinking-preview[data-streaming="true"] .work-thinking-preview-text,
+[data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-preview-text,
+[data-ui-mode="dsh"] .work-row.is-running .work-row-summary[data-streaming="true"] .work-row-summary-text,
+[data-ui-mode="dsh"] .work-block.is-live:not(.is-waiting) .work-block-summary[data-streaming="true"] .work-block-summary-text {
+  display: inline-block;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+/* Inline +/- diff statistics (ToolRow.module.css .diffStat) */
+[data-ui-mode="dsh"] .dsh-diff-stat {
+  flex: none;
+  gap: 4px;
+  margin-left: 6px;
+  font-family: var(--ds-font-family-code, var(--font-mono));
+  font-size: calc(var(--chat-fs-sm) - 2px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-ui-mode="dsh"] .work-row-head[aria-expanded="true"] .dsh-diff-add {
+  color: var(--dsw-alias-state-success-primary, var(--status-done));
+}
+
+[data-ui-mode="dsh"] .work-row-head[aria-expanded="true"] .dsh-diff-del {
+  color: var(--dsw-alias-state-error-primary, var(--status-blocked));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .work-row-head:hover .dsh-diff-add {
+    color: var(--dsw-alias-state-success-primary, var(--status-done));
+  }
+
+  [data-ui-mode="dsh"] .work-row-head:hover .dsh-diff-del {
+    color: var(--dsw-alias-state-error-primary, var(--status-blocked));
+  }
+}
+
+/* Quiet trailing disclosure chevron (hidden in classic TodoGroupRow, shown on hover/open in dsh) */
+.work-todo-group > .work-row-head > .work-row-expand {
+  display: none;
+}
+
+[data-ui-mode="dsh"] .work-todo-group > .work-row-head > .work-row-expand {
+  display: inline-flex;
+}
+
+[data-ui-mode="dsh"] .work-row-expand {
+  width: 13px;
+  height: 13px;
+  opacity: 0;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .work-row-head:hover > .work-row-expand,
+[data-ui-mode="dsh"] .work-row-head:focus-visible > .work-row-expand,
+[data-ui-mode="dsh"] .work-row-head[aria-expanded="true"] > .work-row-expand {
+  opacity: 0.85;
+  color: var(--dsw-alias-label-secondary, var(--text));
+}
+
+/* ---------- Expanded Reasoning Body (ReasoningRow.module.css .thinkBody) ---------- */
+
+[data-ui-mode="dsh"] .work-thinking-text {
+  margin: 2px 0 6px 26px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+  font-family: var(--font-chat, var(--dsw-font-family, var(--font-ui)));
+  font-size: var(--chat-fs-sm);
+  line-height: 22px;
+}
+
+[data-ui-mode="dsh"] .work-thinking-text.is-streaming {
+  max-height: 8.5em;
+  mask-image: linear-gradient(to bottom, var(--dsw-mask-opaque, var(--text)) 62%, transparent);
+}
+
+/* ---------- Expanded Tool IN / OUT Card (ToolRow.module.css .ioCard) ---------- */
+
+[data-ui-mode="dsh"] .work-block-rows > .work-row:not(.work-row-thinking) > .work-row-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 4px 0 6px 26px;
+  padding: 0;
+  border: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l1, var(--border));
+  border-radius: var(--dsw-radius-lg, 16px);
+  background: var(--dsw-alias-markdown-code-block, var(--bg-panel));
+  overflow: hidden;
+}
+
+[data-ui-mode="dsh"] .work-row-tool {
+  padding: 8px 16px 0;
+  color: var(--dsw-alias-label-caption, var(--text-dim));
+  font-family: var(--ds-font-family-code, var(--font-mono));
+  font-size: 11px;
+}
+
+[data-ui-mode="dsh"] .work-row-detail > .chat-tool-io,
+[data-ui-mode="dsh"] .work-row-detail > .todo-list,
+[data-ui-mode="dsh"] .work-row-detail > .chat-checklist,
+[data-ui-mode="dsh"] .work-row-detail > .chat-ask-questions,
+[data-ui-mode="dsh"] .work-row-detail > .chat-task-calls {
+  padding: 12px 16px;
+  max-height: 150px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, var(--text));
+  font-family: var(--ds-font-family-code, var(--font-mono));
+  font-size: 12px;
+  line-height: 18px;
+}
+
+[data-ui-mode="dsh"] .work-row-detail > .chat-tool-io.is-whole {
+  max-height: 60vh;
+}
+
+[data-ui-mode="dsh"] .work-row-detail > .todo-list,
+[data-ui-mode="dsh"] .work-row-detail > .chat-ask-questions {
+  max-height: 220px;
+  font-family: var(--font-chat, var(--dsw-font-family, var(--font-ui)));
+  font-size: var(--chat-fs-sm);
+}
+
+[data-ui-mode="dsh"] .work-row-detail > .chat-tool-output {
+  border-top: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l2, var(--border));
+  padding: 12px 16px;
+}
+
+[data-ui-mode="dsh"] .work-row-detail > .chat-tool-output > h4 {
+  margin: 0 0 4px;
+  color: var(--dsw-alias-label-caption, var(--text-dim));
+  font-family: var(--font-chat, var(--dsw-font-family, var(--font-ui)));
+  font-size: 11px;
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.02em;
+}
+
+[data-ui-mode="dsh"] .work-row-detail > .chat-tool-output > .chat-tool-io {
+  padding: 0;
+  max-height: 150px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, var(--text));
+  font-family: var(--ds-font-family-code, var(--font-mono));
+  font-size: 12px;
+  line-height: 18px;
+}
+
+[data-ui-mode="dsh"] .work-row-detail > .chat-tool-output > .chat-tool-io.is-whole {
+  max-height: 60vh;
+}
+
+[data-ui-mode="dsh"] .work-row.is-error .work-row-detail > .chat-tool-output > .chat-tool-io {
+  color: var(--dsw-alias-state-error-primary, var(--status-blocked));
+}
+
+[data-ui-mode="dsh"] .work-row-detail.work-todo-detail {
+  padding: 10px 16px;
+  gap: 8px;
+}
+
+/* Diff line highlighting inside tool cards */
+[data-ui-mode="dsh"] .chat-diff-add {
+  display: inline-block;
+  min-width: 100%;
+  background: var(--dsw-alias-code-diff-added, var(--status-done-tint));
+  color: var(--dsw-alias-state-success-primary, var(--status-done));
+}
+
+[data-ui-mode="dsh"] .chat-diff-del {
+  display: inline-block;
+  min-width: 100%;
+  background: var(--dsw-alias-code-diff-deleted, var(--status-blocked-tint));
+  color: var(--dsw-alias-state-error-primary, var(--status-blocked));
+}
+
+/* Mid-work narration & live activity line inside trajectory */
+[data-ui-mode="dsh"] .work-narration {
+  padding: 4px 0 4px 26px;
+  color: var(--dsw-alias-label-secondary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .work-block.is-live .work-narration {
+  color: var(--dsw-alias-label-primary, var(--text));
+}
+
+[data-ui-mode="dsh"] .chat-activity-line {
+  gap: 6px;
+  font-size: var(--chat-fs-sm);
+  line-height: 24px;
+  background-image: linear-gradient(
+    105deg,
+    var(--dsw-alias-label-deep-diving, var(--status-working)) 0%,
+    var(--dsw-alias-label-deep-diving, var(--status-working)) 38%,
+    var(--dsw-alias-label-deep-diving-shimmer, var(--dsw-alias-label-shimmer, var(--text-strong))) 50%,
+    var(--dsw-alias-label-deep-diving, var(--status-working)) 62%,
+    var(--dsw-alias-label-deep-diving, var(--status-working)) 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: dsh-text-shimmer 1.5s steps(48, end) 0.3s infinite;
+}
+
+[data-ui-mode="dsh"] .chat-activity-line svg {
+  color: var(--dsw-alias-label-deep-diving, var(--status-working));
+}
+
+/* Coarse-pointer touch target preservation in dsh mode */
+@media (pointer: coarse) {
+  [data-ui-mode="dsh"] .work-block > .work-block-head,
+  [data-ui-mode="dsh"] .work-block-rows > .work-row > .work-row-head,
+  [data-ui-mode="dsh"] .work-row-thinking > .work-row-head {
+    min-height: var(--touch-target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-traj-spinner,
+  [data-ui-mode="dsh"] .work-block.is-live:not(.is-waiting) .work-block-title,
+  [data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-label,
+  [data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-preview-text,
+  [data-ui-mode="dsh"] .work-row.is-running > .work-row-head > .work-row-name,
+  [data-ui-mode="dsh"] .work-row.is-running .work-row-summary-text,
+  [data-ui-mode="dsh"] .work-block.is-live:not(.is-waiting) .work-block-summary-text,
+  [data-ui-mode="dsh"] .chat-activity-line {
+    animation: none;
+  }
+
+  [data-ui-mode="dsh"] .work-block.is-live:not(.is-waiting) .work-block-title,
+  [data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-label,
+  [data-ui-mode="dsh"] .chat-activity-line {
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: var(--dsw-alias-label-deep-diving, var(--dsw-alias-state-business-primary, var(--status-working)));
+  }
+
+  [data-ui-mode="dsh"] .work-row-thinking.is-live .work-thinking-preview-text,
+  [data-ui-mode="dsh"] .work-row.is-running > .work-row-head > .work-row-name,
+  [data-ui-mode="dsh"] .work-row.is-running .work-row-summary-text,
+  [data-ui-mode="dsh"] .work-block.is-live:not(.is-waiting) .work-block-summary-text {
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: var(--dsw-alias-label-secondary, var(--text));
+  }
+
+  [data-ui-mode="dsh"] .work-block > .work-block-head,
+  [data-ui-mode="dsh"] .work-block-rows > .work-row > .work-row-head,
+  [data-ui-mode="dsh"] .work-row-thinking > .work-row-head {
+    transition: none;
+  }
+}

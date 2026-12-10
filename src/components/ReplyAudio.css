@@ -1,0 +1,64 @@
+/* Area 4A read-aloud controls: matte token-matched playback beside reply footer */
+.reply-audio {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.reply-audio-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--control-h);
+}
+
+.reply-audio-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.reply-audio-playback {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 2px var(--space-2);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.reply-audio-native {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.reply-audio-native[hidden] {
+  display: none;
+}
+
+.reply-audio-native audio {
+  width: 240px;
+  max-width: 100%;
+  height: var(--control-h);
+}
+
+@media (max-width: 600px) {
+  .reply-audio {
+    max-width: 100%;
+  }
+
+  .reply-audio-playback {
+    width: 100%;
+    border-radius: var(--radius-lg);
+  }
+}
+
+.chat-agent-meta:has(.reply-audio) {
+  opacity: 1;
+  pointer-events: auto;
+}

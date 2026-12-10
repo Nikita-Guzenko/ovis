@@ -1,0 +1,7 @@
+.text-only-toggle { color: var(--text-dim); }
+
+.text-only-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--text-strong);
+}

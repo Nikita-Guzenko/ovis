@@ -1,0 +1,176 @@
+/* Notices over the input card (ComposerNotices.tsx): what the terminal lens floats top-right
+   (PaneTerminal.css) stands here under the chat lens, as rows of the composer's in the held
+   messages' anatomy (Composer.css): one hairline above the group, a row per notice, every line of
+   text --space-3 in, no box. The plain notice is the top row and the activity stands on the card
+   (lib/composerNotices.ts). The column's width is the composer's rule (Composer.css) */
+.composer-notices {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-2);
+  padding-top: var(--space-1);
+  border-top: var(--hairline) solid var(--border);
+}
+
+.composer-notice {
+  position: relative;
+  /* the floor is the content's, so the X (below) fits it under the hairline a second row carries */
+  box-sizing: content-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: var(--control-h);
+  padding-left: var(--space-3);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-base);
+}
+
+/* The dismiss keeps the row's top trailing corner (below), so a row that has one keeps that
+   corner clear on every line: no text and no way on runs under it */
+.composer-notice:has(.composer-notice-dismiss) {
+  padding-right: calc(var(--control-h) + var(--space-1));
+}
+
+.composer-notice + .composer-notice {
+  border-top: var(--hairline) solid var(--border);
+}
+
+/* a warning (another app holds the pane, the output stream failed): the terminal pill's colour */
+.composer-notice.is-warning {
+  color: var(--status-working);
+}
+
+.composer-notice-mark {
+  display: inline-flex;
+  flex: none;
+}
+
+.composer-notice-mark svg {
+  width: 1em;
+  height: 1em;
+}
+
+.composer-notice-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* held input: its start in mono, cut as the terminal pill cuts it */
+.composer-notice-text code {
+  display: inline-block;
+  max-width: 32ch;
+  overflow: hidden;
+  vertical-align: bottom;
+  font-family: var(--font-mono);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The ways on, at the row's trailing end. A row too narrow for the text and all of them (a phone,
+   a narrow split) puts them on a line of their own under the text, and one too narrow even for
+   that wraps them, trailing-aligned, instead of running them off the column; nothing is cut */
+.composer-notice-actions {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-left: auto;
+}
+
+/* the held-input row's controls (send, discard): glyph buttons in the dismiss's register */
+.composer-notice-actions .icon-button {
+  color: var(--text-dim);
+}
+
+/* a notice's own way on (Open here, Reconnect, Send) in the held rows' button; Discard is the quiet one */
+.composer-notice-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.composer-notice-action.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.composer-notice-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The X stands in the row's top trailing corner whatever wraps under it, as a banner's close
+   does: on one line, where it always stood; on a phone, beside the first line of the text, over
+   the ways on, never the last button of their row. It is last in the Tab order, after the ways on */
+.composer-notice-dismiss {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.composer-notice-dismiss svg {
+  width: var(--fs-md);
+  height: var(--fs-md);
+}
+
+@media (hover: hover) {
+  .composer-notice-action:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  .composer-notice-action.is-quiet:hover,
+  .composer-notice-dismiss:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+
+.composer-notice-action:focus-visible,
+.composer-notice-dismiss:focus-visible {
+  outline: var(--ring);
+  outline-offset: var(--ring-offset);
+}
+
+@media (pointer: coarse) {
+  .composer-notice-action {
+    min-height: var(--touch-target);
+  }
+
+  /* the row is at least as tall as its X, which no longer sits in its flow */
+  .composer-notice:has(.composer-notice-dismiss) {
+    min-height: var(--touch-target);
+    padding-right: calc(var(--touch-target) + var(--space-1));
+  }
+
+  .composer-notice-dismiss {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}

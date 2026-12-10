@@ -1,0 +1,13 @@
+title = "Ovis Open-Source gitleaks allowlist (verified upstream non-secret false positives only)"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Upstream Swift type name, Anthropic beta header name, RFC6455 test WS key, and ephemeral test keygen template"
+paths = [
+  '''app/ios/OvisPushCore/Sources/OvisPushCore/PushKeys\.swift$''',
+  '''push-relay/worker\.test\.ts$''',
+  '''server/fixtures/skill-invocations/claude\.jsonl$''',
+  '''server/request-log\.contract\.test\.ts$''',
+]

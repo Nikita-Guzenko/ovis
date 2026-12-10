@@ -1,0 +1,95 @@
+.chat-frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-frame-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.chat-view.chat-view-virtual {
+  padding: 0;
+  overflow-anchor: none;
+}
+
+.chat-transcript.chat-transcript-virtual {
+  width: min(calc(100% - 2 * var(--space-4)), var(--chat-w));
+  display: block;
+  min-height: 100%;
+  gap: 0;
+}
+
+.chat-virtual-row {
+  padding-bottom: var(--space-3);
+}
+
+.chat-virtual-row.is-before-user {
+  padding-bottom: calc(var(--space-3) + var(--space-5));
+}
+
+.chat-virtual-header {
+  padding-top: calc(var(--space-4) + var(--header-over, 0px));
+}
+
+.chat-virtual-footer {
+  padding-bottom: calc(var(--space-5) + var(--composer-over, 0px));
+}
+
+.chat-new-messages.chat-virtual-jump {
+  position: absolute;
+}
+
+@media (max-width: 480px) {
+  .chat-transcript.chat-transcript-virtual {
+    width: min(calc(100% - 2 * var(--space-3)), var(--chat-w));
+  }
+}
+
+@media (max-width: 768px) {
+  .app.is-focused .chat-virtual-header {
+    padding-top: calc(var(--touch-target) + var(--space-3));
+  }
+}
+
+/* ---------- DeepSeek Harness (dsh) Centered Virtual Reading Column ---------- */
+
+[data-ui-mode="dsh"] .chat-frame {
+  container-type: inline-size;
+  background: var(--dsw-alias-bg-base, var(--bg));
+}
+
+[data-ui-mode="dsh"] .chat-view.chat-view-virtual {
+  overflow-x: clip;
+}
+
+[data-ui-mode="dsh"]:not([data-chat-width="narrow"]):not([data-chat-width="wide"]):not([data-chat-width="full"]) .chat-transcript.chat-transcript-virtual {
+  width: min(calc(100% - 2 * var(--space-4)), var(--dsh-chat-content-width, clamp(680px, 64cqw, 920px)));
+  padding-inline: 0;
+}
+
+[data-ui-mode="dsh"] .chat-virtual-row {
+  padding-bottom: 12px;
+}
+
+[data-ui-mode="dsh"] .chat-virtual-row.is-before-user {
+  padding-bottom: 28px;
+}
+
+[data-ui-mode="dsh"] .chat-virtual-header {
+  padding-top: calc(20px + var(--header-over, 0px));
+}
+
+[data-ui-mode="dsh"] .chat-virtual-footer {
+  padding-bottom: calc(24px + var(--composer-over, 0px));
+}
+
+@media (max-width: 480px) {
+  [data-ui-mode="dsh"]:not([data-chat-width="narrow"]):not([data-chat-width="wide"]):not([data-chat-width="full"]) .chat-transcript.chat-transcript-virtual {
+    width: min(calc(100% - 2 * var(--space-3)), var(--dsh-chat-content-width, clamp(680px, 64cqw, 920px)));
+  }
+}

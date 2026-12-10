@@ -1,0 +1,4 @@
+.read-aloud-button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--bg-hover);
+}

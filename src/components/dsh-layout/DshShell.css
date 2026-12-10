@@ -1,0 +1,879 @@
+/*
+ * DeepSeek Harness (dsh web) application shell, sidebar top/rail, calm header, centered chat frame,
+ * and responsive mobile drawer. Adapted from MIT-licensed @deepseek-ai/dsh-client-ui-{layout,sidebar,workspace,conversation}.
+ * Token-only (zero color literals, zero !important, zero smooth endless animations).
+ */
+
+/* ---------- 1-click UI mode toggle (rendered in both dsh and classic modes) ---------- */
+
+.dsh-ui-mode-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: var(--dsh-hairline-width, var(--hairline)) solid var(--dsw-alias-border-l3, var(--border));
+  border-radius: var(--dsw-radius-sm, var(--radius-md));
+  background: var(--dsw-alias-button-elevated-fill, var(--bg-elevated));
+  color: var(--dsw-alias-label-secondary, var(--text));
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--ds-transition-duration-fast, var(--dur-fast)) var(--ds-ease-in-out, var(--ease-out)),
+    border-color var(--ds-transition-duration-fast, var(--dur-fast)) var(--ds-ease-in-out, var(--ease-out)),
+    color var(--ds-transition-duration-fast, var(--dur-fast)) var(--ds-ease-in-out, var(--ease-out));
+}
+
+@media (hover: hover) {
+  .dsh-ui-mode-btn:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    color: var(--dsw-alias-label-primary, var(--text-strong));
+  }
+}
+
+.dsh-ui-mode-btn.is-dsh {
+  color: var(--dsw-alias-state-business-primary, var(--accent));
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--accent)) 28%, var(--dsw-alias-border-l3, var(--border)));
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--accent)) 8%, transparent);
+}
+
+@media (hover: hover) {
+  .dsh-ui-mode-btn.is-dsh:hover {
+    background: color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--accent)) 14%, transparent);
+  }
+}
+
+.dsh-ui-mode-btn:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary, var(--accent));
+  outline-offset: -2px;
+}
+
+/* ---------- DSH App Frame & Column Geometry ([data-ui-mode="dsh"]) ---------- */
+
+[data-ui-mode="dsh"] .app {
+  --dsh-sidebar-default-w: 280px;
+  --dsh-sidebar-min-w: 264px;
+  --dsh-sidebar-max-w: 420px;
+  --dsh-sidebar-rail-w: 56px;
+  --dsh-header-h: 52px;
+  --dsh-sidebar-inline-padding: 8px;
+  --dsh-sidebar-row-padding: 12px;
+  --dsh-sidebar-label-gap: 6px;
+  --dsh-sidebar-paint-inset: 3px;
+  --sidebar-shown-w: min(
+    max(var(--dsh-sidebar-min-w), var(--sidebar-user-w, var(--dsh-sidebar-default-w))),
+    min(var(--dsh-sidebar-max-w), 50vw)
+  );
+  background: var(--dsw-alias-bg-base, var(--bg));
+  color: var(--dsw-alias-label-primary, var(--text));
+  font-family: var(--dsw-font-family, var(--font-ui));
+  overflow-x: clip;
+}
+
+/* Desktop 2/3-column shell: full-height left sidebar + calm header over center column */
+@media (min-width: 769px) {
+  [data-ui-mode="dsh"] .app {
+    --header-h: var(--dsh-header-h);
+  }
+
+  [data-ui-mode="dsh"] .app.sidebar-collapsed {
+    --sidebar-shown-w: var(--dsh-sidebar-rail-w);
+  }
+
+  [data-ui-mode="dsh"] .app:not(.is-focused) > .app-header.is-zoned {
+    opacity: 1;
+    margin-left: var(--sidebar-shown-w);
+    height: calc(var(--dsh-header-h) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 24px 0 20px;
+    background: var(--dsw-alias-bg-base, var(--bg));
+    border-bottom: var(--dsh-hairline-width, var(--hairline)) solid var(--dsw-alias-border-l2, var(--border));
+    gap: 10px;
+    transition: margin-left var(--ds-transition-duration, 200ms) var(--ds-ease-in-out, var(--ease-out));
+  }
+
+  [data-ui-mode="dsh"] .app:has(.sidebar-resizer.is-dragging) > .app-header.is-zoned {
+    transition: none;
+  }
+
+  /* Sidebar owns its own full-height brand + collapse toggle on desktop */
+  [data-ui-mode="dsh"] .app-header .header-side {
+    display: none;
+  }
+
+  [data-ui-mode="dsh"] .app > .app-body > .sidebar {
+    display: flex;
+    width: var(--sidebar-shown-w);
+    flex: 0 0 var(--sidebar-shown-w);
+    background: var(--dsw-specific-sidebar-fill, var(--bg-panel));
+    border-right: var(--dsh-hairline-width, var(--hairline)) solid var(--dsw-alias-border-l3, var(--border));
+    overflow: hidden;
+    transition:
+      width var(--ds-transition-duration, 200ms) var(--ds-ease-in-out, var(--ease-out)),
+      flex-basis var(--ds-transition-duration, 200ms) var(--ds-ease-in-out, var(--ease-out));
+  }
+
+  [data-ui-mode="dsh"] .app:not(.is-focused) > .app-body > .sidebar {
+    margin-top: calc(-1 * (var(--dsh-header-h) + env(safe-area-inset-top, 0px)));
+  }
+
+  [data-ui-mode="dsh"] .app > .app-body > .sidebar:has(.sidebar-resizer.is-dragging) {
+    transition: none;
+  }
+}
+
+/* ---------- Calm Uncluttered Top Header ([data-ui-mode="dsh"]) ---------- */
+
+:root[data-ui-mode="dsh"] .app > .app-header.is-zoned,
+:root[data-ui-mode="dsh"] .app > .app-header.is-zoned:not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) {
+  opacity: 1;
+}
+
+[data-ui-mode="dsh"] .dsh-header-context {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: none;
+  margin-right: 4px;
+  overflow: hidden;
+}
+
+[data-ui-mode="dsh"] .dsh-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+[data-ui-mode="dsh"] .dsh-crumb-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+[data-ui-mode="dsh"] .dsh-crumb {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .dsh-crumb-sep {
+  flex: none;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-caption, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .dsh-crumb-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 24px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+}
+
+[data-ui-mode="dsh"] .dsh-header-agent-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 1-click Conversation / Raw Terminal segmented pill toggle */
+[data-ui-mode="dsh"] .app-header .view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  border: var(--dsh-hairline-width, var(--hairline)) solid var(--dsw-alias-border-l2, var(--border));
+  background: var(--dsw-specific-selector, var(--bg-elevated));
+}
+
+[data-ui-mode="dsh"] .app-header .view-switch > button {
+  height: 24px;
+  padding: 0 10px;
+  gap: 5px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+  background: transparent;
+  transition:
+    background-color var(--ds-transition-duration-fast, 100ms) var(--ds-ease-in-out, var(--ease-out)),
+    color var(--ds-transition-duration-fast, 100ms) var(--ds-ease-in-out, var(--ease-out));
+}
+
+[data-ui-mode="dsh"] .app-header .view-switch > button svg {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .app-header .view-switch > button:hover:not([aria-pressed="true"]) {
+    color: var(--dsw-alias-label-primary, var(--text));
+  }
+}
+
+[data-ui-mode="dsh"] .app-header .view-switch > button[aria-pressed="true"] {
+  background: var(--dsw-alias-button-elevated-fill, var(--bg-panel));
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+  box-shadow: var(--dsw-shadow-lv1, var(--shadow-card));
+}
+
+[data-ui-mode="dsh"] .app-header .view-switch > button[aria-pressed="true"] svg {
+  color: var(--dsw-alias-state-business-primary, var(--accent));
+}
+
+/* Header trailing utilities cluster */
+[data-ui-mode="dsh"] .app-header .header-meta {
+  gap: 6px;
+  margin-left: auto;
+}
+
+[data-ui-mode="dsh"] .app-header .icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  border-color: transparent;
+  color: var(--dsw-alias-label-secondary, var(--text-dim));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .app-header .icon-button:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    color: var(--dsw-alias-label-primary, var(--text-strong));
+  }
+}
+
+[data-ui-mode="dsh"] .app-header .icon-button[aria-expanded="true"] {
+  background: var(--dsw-alias-interactive-bg-active, var(--bg-hover));
+  border-color: transparent;
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+}
+
+/* ---------- DSH Left Sidebar Top, Rail & Footer (SidebarRoot.module.css parity) ---------- */
+
+[data-ui-mode="dsh"] .dsh-sidebar-top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Exact SidebarRoot.module.css .logoRow: 60px height, 8px top/bottom/left padding, 0 right padding */
+[data-ui-mode="dsh"] .dsh-logo-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 60px;
+  padding: 8px 0 8px 8px;
+  margin-bottom: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+@media (display-mode: window-controls-overlay) and (min-width: 769px) {
+  [data-ui-mode="dsh"] .dsh-logo-row {
+    -webkit-app-region: drag;
+    app-region: drag;
+    padding-left: calc(8px + env(titlebar-area-x, 0px));
+  }
+
+  [data-ui-mode="dsh"] .dsh-logo-row button {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+}
+
+/* Exact SidebarRoot.module.css .brand: clickable New workspace shortcut with zero hover chrome */
+[data-ui-mode="dsh"] .dsh-brand-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: left;
+}
+
+[data-ui-mode="dsh"] .dsh-brand-btn.is-static {
+  cursor: default;
+}
+
+[data-ui-mode="dsh"] .dsh-brand-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--accent)));
+  outline-offset: -2px;
+  border-radius: var(--dsw-radius-sm, 8px);
+}
+
+[data-ui-mode="dsh"] .dsh-brand-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+}
+
+[data-ui-mode="dsh"] .dsh-brand-mark {
+  display: block;
+  flex: none;
+  border-radius: 6px;
+}
+
+[data-ui-mode="dsh"] .dsh-brand-wordmark {
+  font-family: var(--dsw-font-family-brand, var(--font-ui));
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0.04em;
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+  white-space: nowrap;
+}
+
+[data-ui-mode="dsh"] .dsh-sidebar-icon-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, var(--text-dim));
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration-fast, 100ms) var(--ds-ease-in-out, var(--ease-out));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .dsh-sidebar-icon-btn:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+  }
+}
+
+[data-ui-mode="dsh"] .dsh-sidebar-icon-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--accent)));
+  outline-offset: -2px;
+}
+
+/* Signature 38px elevated "New workspace" bar (exact SidebarRoot.module.css .newSessionRow + .newSession) */
+[data-ui-mode="dsh"] .dsh-new-workspace-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 calc(var(--dsh-sidebar-paint-inset, 3px) + 1px);
+  padding: 0;
+}
+
+[data-ui-mode="dsh"] .dsh-new-workspace-btn {
+  container-type: inline-size;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border: var(--dsh-hairline-width, var(--hairline)) solid var(--dsw-alias-border-l3, var(--border));
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-button-elevated-fill, var(--bg-elevated));
+  box-shadow: none;
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color var(--ds-transition-duration-fast, 100ms) var(--ds-ease-in-out, var(--ease-out));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .dsh-new-workspace-btn:hover {
+    background: var(--dsw-alias-button-floating-hover, var(--bg-hover));
+  }
+}
+
+[data-ui-mode="dsh"] .dsh-new-workspace-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--accent)));
+  outline-offset: -2px;
+}
+
+[data-ui-mode="dsh"] .dsh-new-workspace-mask {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .dsh-new-workspace-btn:hover .dsh-new-workspace-mask:has(+ .dsh-new-workspace-shortcut) {
+    overflow: hidden;
+    mask-image: linear-gradient(to right, var(--dsw-mask-opaque, var(--text)) calc(100% - 16px), transparent);
+  }
+}
+
+[data-ui-mode="dsh"] .dsh-new-workspace-content {
+  display: flex;
+  width: 100cqw;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+[data-ui-mode="dsh"] .dsh-new-workspace-content > svg {
+  flex: none;
+}
+
+[data-ui-mode="dsh"] .dsh-new-workspace-label {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui-mode="dsh"] .dsh-new-workspace-shortcut {
+  flex: none;
+  opacity: 0;
+  font-family: var(--ds-font-family-code, var(--font-mono));
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+  pointer-events: none;
+  transition: opacity var(--ds-transition-duration-fast, 100ms) var(--ds-ease-in-out, var(--ease-out));
+}
+
+[data-ui-mode="dsh"] .dsh-new-workspace-btn:focus-visible .dsh-new-workspace-shortcut {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .dsh-new-workspace-btn:hover .dsh-new-workspace-shortcut {
+    opacity: 1;
+  }
+}
+
+/* Collapsed 56px desktop icon rail (exact SidebarRoot.module.css .root.collapsed: 18px 10px 6px, 12px rhythm) */
+@media (min-width: 769px) {
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail {
+    padding: 18px 10px 6px;
+    align-items: center;
+  }
+
+  [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail {
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+  }
+
+  [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail .dsh-logo-row {
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+    overflow: visible;
+  }
+
+  [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail .dsh-sidebar-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--dsw-radius-md, 12px);
+    color: var(--dsw-alias-label-primary, var(--text-strong));
+  }
+
+  /* Resting rail toggle shows Ovis mark; hovering swaps in the expand panel glyph */
+  [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail .dsh-collapse-toggle .dsh-panel-glyph {
+    display: none;
+  }
+
+  @media (hover: hover) {
+    [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail .dsh-collapse-toggle:hover .dsh-panel-glyph {
+      display: block;
+    }
+
+    [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail .dsh-collapse-toggle:hover .dsh-rail-mark {
+      display: none;
+    }
+  }
+
+  [data-ui-mode="dsh"] .dsh-rail-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail .dsh-new-workspace-row {
+    margin: 0;
+    padding: 0;
+  }
+
+  [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail .dsh-new-workspace-btn {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-color: transparent;
+    border-radius: var(--dsw-radius-md, 12px);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    [data-ui-mode="dsh"] .dsh-sidebar-top.is-rail .dsh-new-workspace-btn:hover {
+      background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    }
+  }
+
+  [data-ui-mode="dsh"] .dsh-rail-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Hide wide workspace lists inside the 56px rail while keeping footer pinned at bottom */
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail > .sidebar-filter,
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail > .machine-list,
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail > .agents-sidebar {
+    display: none;
+  }
+
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail > .sidebar-footer {
+    margin-top: auto;
+    padding: 8px 0 4px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail .sidebar-footer-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail .dsh-footer-settings-label,
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail .usage-meters,
+  [data-ui-mode="dsh"] .sidebar-shell.is-rail .dsh-footer-install {
+    display: none;
+  }
+}
+
+/* DSH Sidebar Footer buttons */
+[data-ui-mode="dsh"] .dsh-footer-icon-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, var(--text-dim));
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration-fast, 100ms) var(--ds-ease-in-out, var(--ease-out));
+}
+
+@media (hover: hover) {
+  [data-ui-mode="dsh"] .dsh-footer-icon-btn:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+    color: var(--dsw-alias-label-primary, var(--text-strong));
+  }
+}
+
+[data-ui-mode="dsh"] .dsh-footer-icon-btn.is-open {
+  background: var(--dsw-alias-interactive-bg-hover, var(--bg-hover));
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+}
+
+[data-ui-mode="dsh"] .dsh-footer-icon-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--accent)));
+  outline-offset: -2px;
+}
+
+[data-ui-mode="dsh"] .dsh-footer-icon-btn.is-rail {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--dsw-radius-md, 12px);
+  color: var(--dsw-alias-label-primary, var(--text-strong));
+}
+
+/* Quiet single-host header in DSH sidebar so the workspace browser reads clean like dsh web */
+[data-ui-mode="dsh"] .machine-group.is-single-local > .machine-header {
+  display: none;
+}
+
+/* Quiet pointer-revealed scrollbars + 24px soft bottom scrollFade (SidebarRoot.module.css parity) */
+[data-ui-mode="dsh"] .machine-list {
+  padding-top: 0;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+[data-ui-mode="dsh"] .sidebar-shell:hover .machine-list {
+  scrollbar-color: var(--dsw-alias-scrollbar-bg-l2, var(--border-strong)) transparent;
+}
+
+[data-ui-mode="dsh"] .machine-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+[data-ui-mode="dsh"] .machine-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-ui-mode="dsh"] .machine-list::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+
+[data-ui-mode="dsh"] .sidebar-shell:hover .machine-list::-webkit-scrollbar-thumb {
+  background: var(--dsw-alias-scrollbar-bg-l2, var(--border-strong));
+}
+
+[data-ui-mode="dsh"] .sidebar-shell:hover .machine-list::-webkit-scrollbar-thumb:hover {
+  background: var(--dsw-alias-scrollbar-hover-l2, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .machine-list::after {
+  height: 24px;
+  background: linear-gradient(to bottom, transparent, var(--dsw-specific-sidebar-fill, var(--bg-panel)));
+}
+
+[data-ui-mode="dsh"] .machine-group:not([hidden]) ~ .machine-group {
+  margin-top: 10px;
+}
+
+[data-ui-mode="dsh"] .machine-header {
+  padding: 0 var(--dsh-sidebar-inline-padding, 8px) 0 calc(var(--dsh-sidebar-inline-padding, 8px) + var(--dsh-sidebar-row-padding, 12px));
+  min-height: 28px;
+}
+
+[data-ui-mode="dsh"] .machine-title {
+  min-height: 28px;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .machine-title > .sidebar-mark {
+  flex: 0 0 14px;
+  width: 14px;
+}
+
+[data-ui-mode="dsh"] .machine-title > .sidebar-mark svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Centered Conversation Frame vs Full-Bleed Raw Terminal ---------- */
+
+[data-ui-mode="dsh"] .pane-column.is-chat,
+[data-ui-mode="dsh"] .pane-slot.is-chat .terminal-host {
+  container-type: inline-size;
+  background: var(--dsw-alias-bg-base, var(--bg));
+  --dsh-chat-content-width: clamp(680px, 64cqw, 920px);
+  --dsh-composer-card-max-width: calc(var(--dsh-chat-content-width) + 32px);
+}
+
+html[data-ui-mode="dsh"][data-chat-width="default"] .pane-column.is-chat,
+html[data-ui-mode="dsh"][data-chat-width="default"] .pane-slot.is-chat {
+  --chat-w: var(--dsh-chat-content-width);
+}
+
+/* Clean always-visible DSH TabStrip when multi-tab / split / raw terminal */
+[data-ui-mode="dsh"] :is(.tab-strip-row, .tab-strip:not(.tab-strip-row > .tab-strip)) {
+  opacity: 1;
+  min-height: 36px;
+  padding: 0 16px;
+  gap: 18px;
+  --strip-bg: var(--dsw-alias-bg-base, var(--bg));
+  background: var(--strip-bg);
+  border-bottom: var(--dsh-hairline-width, var(--hairline)) solid var(--dsw-alias-border-l2, var(--border));
+}
+
+[data-ui-mode="dsh"] .tab-strip-item {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-ui-mode="dsh"] .tab-strip-item.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-ui-mode="dsh"] .tab-strip-tab {
+  position: relative;
+  padding: 0 4px;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary, var(--text-dim));
+}
+
+[data-ui-mode="dsh"] .tab-strip-tab[aria-selected="true"] {
+  color: var(--dsw-alias-state-business-primary, var(--accent));
+}
+
+[data-ui-mode="dsh"] .tab-strip-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--dsw-alias-state-business-primary, var(--accent));
+}
+
+/* ---------- Responsive Mobile Drawer & Header (<= 768px, 390x844 iPhone) ---------- */
+
+@media (max-width: 768px) {
+  [data-ui-mode="dsh"] .app {
+    --header-h: 48px;
+  }
+
+  [data-ui-mode="dsh"] .app > .app-header.is-zoned {
+    height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) calc(10px + env(safe-area-inset-right, 0px)) 0
+      calc(10px + env(safe-area-inset-left, 0px));
+    gap: 5px;
+    max-width: 100vw;
+    background: var(--dsw-alias-bg-base, var(--bg));
+    border-bottom: var(--dsh-hairline-width, var(--hairline)) solid var(--dsw-alias-border-l2, var(--border));
+  }
+
+  [data-ui-mode="dsh"] .dsh-crumbs,
+  [data-ui-mode="dsh"] .dsh-crumb-current,
+  [data-ui-mode="dsh"] .dsh-crumb-current .context-title-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  [data-ui-mode="dsh"] :is(.tab-strip-row, .tab-strip:not(.tab-strip-row > .tab-strip)) {
+    min-height: var(--touch-target, 44px);
+    padding: 0 12px;
+    gap: 10px;
+  }
+
+  /* Hide secondary crumbs on narrow phone bar so title never gets crushed or overflows */
+  [data-ui-mode="dsh"] .dsh-crumb-machine,
+  [data-ui-mode="dsh"] .dsh-crumb-workspace,
+  [data-ui-mode="dsh"] .app-header .palette-button {
+    display: none;
+  }
+
+  [data-ui-mode="dsh"] .app-header .icon-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  [data-ui-mode="dsh"] .app-header .view-switch > button {
+    min-width: 34px;
+    height: 28px;
+    padding: 0 8px;
+  }
+
+  [data-ui-mode="dsh"] .app-header .view-switch > button .header-desktop-only {
+    display: none;
+  }
+
+  .dsh-ui-mode-btn {
+    height: 30px;
+    padding: 0 7px;
+  }
+
+  .dsh-ui-mode-btn .dsh-ui-mode-label {
+    display: none;
+  }
+
+  /* Full-height slide-in overlay drawer matching AppFrame.module.css [data-sidebar-drawer] */
+  [data-ui-mode="dsh"] .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 71;
+    width: min(280px, calc(100vw - 48px));
+    max-width: calc(100vw - 48px);
+    padding-top: env(safe-area-inset-top, 0px);
+    background: var(--dsw-specific-sidebar-fill, var(--bg-panel));
+    border-right: none;
+    box-shadow: var(--dsw-shadow-lv3, var(--shadow-drawer));
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform var(--ds-transition-duration-slow, 280ms) var(--ds-ease-in-out, var(--ease-out)),
+      visibility 0s linear var(--ds-transition-duration-slow, 280ms);
+  }
+
+  [data-ui-mode="dsh"] .sidebar.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform var(--ds-transition-duration-slow, 280ms) var(--ds-ease-in-out, var(--ease-out));
+  }
+
+  [data-ui-mode="dsh"] .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: var(--dsw-alias-bg-mask-1, var(--scrim));
+    backdrop-filter: var(--dsw-mask-blur, none);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--ds-transition-duration-slow, 280ms) var(--ds-ease-in-out, var(--ease-out));
+  }
+
+  [data-ui-mode="dsh"] .scrim.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ui-mode="dsh"] .app:not(.is-focused) > .app-header.is-zoned,
+  [data-ui-mode="dsh"] .app > .app-body > .sidebar,
+  [data-ui-mode="dsh"] .sidebar,
+  [data-ui-mode="dsh"] .scrim,
+  .dsh-ui-mode-btn {
+    transition: none;
+    animation: none;
+  }
+}

@@ -1,0 +1,428 @@
+/* Call Agent (CallAgent.tsx): continuous hands-free LiveKit voice mode */
+
+.call-agent-wrap {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+}
+
+.call-agent-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.call-agent-button svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.call-agent-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.call-agent-button[data-active="true"] {
+  background: var(--status-done-tint);
+  border-color: var(--status-done);
+  color: var(--status-done);
+}
+
+.call-agent-button[data-connecting="true"] {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .call-agent-button:hover:not(:disabled):not([data-active="true"]) {
+    background: var(--bg-hover);
+  }
+}
+
+/* Area 4E/4A: matte voice capsule above composer, zero neon glow */
+.call-agent-banner {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  left: var(--space-2);
+  right: var(--space-2);
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: calc(var(--control-h) + var(--space-2));
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-card);
+  color: var(--text-strong);
+  font-size: var(--fs-sm);
+  animation: banner-slide-up var(--dur-base) var(--ease-out);
+}
+
+.call-agent-banner[data-status="connecting"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+}
+
+.call-agent-banner[data-status="error"] {
+  border-color: color-mix(in srgb, var(--status-blocked) 55%, var(--border-strong));
+}
+
+@keyframes banner-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.call-agent-status-cluster {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.call-agent-error-icon {
+  flex: none;
+  color: var(--status-blocked);
+}
+
+.call-agent-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  flex: none;
+  background: var(--status-done);
+}
+
+.call-agent-pulse-dot[data-status="connecting"] {
+  background: var(--accent);
+  animation: call-dot-step var(--dur-pulse) var(--ease-pulse) infinite;
+}
+
+.call-agent-pulse-dot[data-status="connected"][data-phase="listening"] {
+  background: var(--status-done);
+  animation: call-dot-step var(--dur-pulse) var(--ease-pulse) infinite;
+}
+
+.call-agent-pulse-dot[data-status="connected"][data-phase="thinking"] {
+  background: var(--status-working);
+  animation: call-dot-step var(--dur-pulse) var(--ease-pulse) infinite;
+}
+
+.call-agent-pulse-dot[data-status="connected"][data-phase="speaking"] {
+  background: var(--accent);
+  animation: call-dot-step var(--dur-pulse) var(--ease-pulse) infinite;
+}
+
+@keyframes call-dot-step {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.call-agent-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 16px;
+}
+
+.call-agent-wave-bar {
+  width: 2.5px;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--status-done);
+  transform-origin: center;
+  transition: transform 70ms var(--ease-out);
+}
+
+.call-agent-wave[data-muted="true"] .call-agent-wave-bar {
+  background: var(--border-strong);
+}
+
+/* Area 4A 3-mode voice waveform: accent wave when Rich speaks, working cadence while thinking */
+.call-agent-wave[data-phase="speaking"] .call-agent-wave-bar {
+  background: var(--accent);
+  animation: call-wave-speak 920ms var(--ease-pulse) infinite;
+}
+
+.call-agent-wave[data-phase="thinking"] .call-agent-wave-bar {
+  background: var(--status-working);
+  animation: call-wave-think 1350ms var(--ease-pulse) infinite;
+}
+
+.call-agent-wave-bar:nth-child(2) { animation-delay: 110ms; }
+.call-agent-wave-bar:nth-child(3) { animation-delay: 220ms; }
+.call-agent-wave-bar:nth-child(4) { animation-delay: 330ms; }
+.call-agent-wave-bar:nth-child(5) { animation-delay: 440ms; }
+
+@keyframes call-wave-speak {
+  0%, 100% { transform: scaleY(0.24); }
+  45% { transform: scaleY(0.95); }
+  75% { transform: scaleY(0.42); }
+}
+
+@keyframes call-wave-think {
+  0%, 100% { transform: scaleY(0.22); opacity: 0.55; }
+  50% { transform: scaleY(0.62); opacity: 1; }
+}
+
+/* Reduced-motion stand-in for the multi-bar waveform */
+.call-agent-meter {
+  display: none;
+  flex: none;
+  width: 34px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--status-done) 22%, transparent);
+}
+
+.call-agent-meter[data-muted="true"] {
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.call-agent-meter-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--status-done);
+  transform-origin: left center;
+  transition: transform 60ms linear;
+}
+
+.call-agent-text {
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.call-agent-subtext {
+  color: var(--text-dim);
+  font-weight: var(--fw-regular);
+  margin-left: var(--space-2);
+}
+
+.call-agent-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.call-agent-pill-button,
+.call-agent-interrupt-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 26px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.call-agent-pill-button {
+  border: var(--hairline) solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-strong);
+}
+
+.call-agent-interrupt-button {
+  border: var(--hairline) solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text-strong);
+}
+
+.call-agent-mute-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-strong);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.call-agent-mute-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.call-agent-mute-button[data-muted="true"] {
+  border-color: color-mix(in srgb, var(--status-blocked) 45%, transparent);
+  background: color-mix(in srgb, var(--status-blocked) 18%, transparent);
+  color: var(--status-blocked);
+}
+
+.call-agent-hangup-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--status-blocked);
+  color: var(--primary-text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .call-agent-pill-button:hover {
+    background: var(--bg-hover);
+  }
+
+  .call-agent-interrupt-button:hover {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  .call-agent-mute-button:hover:not(:disabled):not([data-muted="true"]) {
+    background: var(--bg-hover);
+  }
+
+  .call-agent-hangup-button:hover {
+    background: color-mix(in srgb, var(--status-blocked) 88%, var(--text-strong));
+  }
+}
+
+@media (pointer: coarse) {
+  .call-agent-button {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .call-agent-pill-button,
+  .call-agent-interrupt-button {
+    min-height: 36px;
+    padding: 0 var(--space-3);
+  }
+
+  .call-agent-mute-button,
+  .call-agent-hangup-button {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* On narrow phones, keep the live voice banner in flow above the composer card as a 2-row card
+   so the live transcript stays readable and controls never collide with chat messages. */
+@media (max-width: 640px) {
+  .composer:has(> .call-agent-banner) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .composer > .call-agent-banner {
+    position: static;
+    order: -1;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: min(100%, var(--chat-w));
+    margin: 0 auto var(--space-2);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-xl);
+  }
+
+  .call-agent-banner .call-agent-status-cluster {
+    width: 100%;
+  }
+
+  .call-agent-banner .call-agent-text {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.35;
+  }
+
+  .call-agent-banner .call-agent-actions {
+    width: 100%;
+    gap: var(--space-2);
+  }
+
+  .call-agent-banner .call-agent-actions > .call-agent-pill-button:first-child {
+    margin-right: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-agent-banner,
+  .call-agent-pulse-dot,
+  .call-agent-wave-bar {
+    animation: none;
+  }
+
+  .call-agent-wave {
+    display: none;
+  }
+
+  .call-agent-meter {
+    display: inline-block;
+  }
+
+  .call-agent-meter-fill {
+    transition: none;
+  }
+}
+
+:root[data-ui-mode="dsh"] .call-agent-banner {
+  border: 0;
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-input-major);
+  box-shadow: var(--dsw-elevation-panel);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family);
+}
